@@ -103,6 +103,7 @@ export interface OutputSettings {
   fileNameTemplate: string;
   audioFileNameTemplate: string;
   restrictFilenames: boolean;
+  applePlayback: boolean;
 }
 
 export interface PerformanceSettings {
@@ -239,6 +240,7 @@ export const defaultOutputSettings: OutputSettings = {
   fileNameTemplate: '%(title).200s-(%(height)sp%(fps).0d).%(ext)s',
   audioFileNameTemplate: '%(title).200s-(%(abr)dk).%(ext)s',
   restrictFilenames: false,
+  applePlayback: true,
 };
 
 export const defaultPerformanceSettings: PerformanceSettings = {

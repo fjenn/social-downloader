@@ -105,7 +105,8 @@ const list = computed(() => props.group.isCombined ? progressStore.findGroupProg
 const percent = computed<number | null>(() => {
   if (list.value) return computeGroupPercentage(list.value);
   const p = single.value;
-  if (!p || p.stage !== ProgressStage.downloading || p.percentage == null) return null;
+  if (!p || p.percentage == null) return null;
+  if (p.stage !== ProgressStage.downloading && p.stage !== ProgressStage.converting) return null;
   return p.percentage;
 });
 
@@ -115,6 +116,9 @@ const activeLabel = computed(() => {
   }
   const p = single.value;
   if (!p || p.stage === ProgressStage.initializing) return t('downloads.preparing');
+  if (p.stage === ProgressStage.converting) {
+    return t('downloads.converting', { percent: Math.floor(p.percentage ?? 0) });
+  }
   if (p.stage !== ProgressStage.downloading || p.percentage == null) return t('downloads.finishing');
   const pct = `${Math.floor(p.percentage)}%`;
   return p.speedBps ? `${pct} · ${formatBytesPerSec(p.speedBps)}` : pct;

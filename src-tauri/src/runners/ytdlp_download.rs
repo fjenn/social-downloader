@@ -1,10 +1,14 @@
 use crate::logging::LogStoreState;
 use crate::models::download::{DownloadSection, VideoContainer};
+use crate::models::progress::MediaDestinationPath;
 use crate::models::{
-  MediaDiagnosticPayload, MediaFatalPayload, MediaProgressComplete, ProgressEvent,
+  MediaDestination, MediaDiagnosticPayload, MediaFatalPayload, MediaProgress,
+  MediaProgressComplete, MediaProgressStage, ProgressCategory, ProgressEvent, ProgressStage,
 };
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
+use crate::paths::PathsManager;
+use crate::runners::postprocess::{self, FinishEvent};
 use crate::runners::url_rewrite::{needs_format_check, rewrite_for_ytdlp};
 use crate::runners::youtube;
 use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
@@ -12,7 +16,7 @@ use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::scheduling::group_state::subscribe_group;
 use crate::snapchat;
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
@@ -100,8 +104,16 @@ pub async fn run_ytdlp_download(
   let mut entry = entry;
   let mut blocked_retries = 0;
   let mut mkv_fallback = false;
+  // yt-dlp writes each finished file's final path here for post-processing.
+  let paths_file = std::env::temp_dir().join(format!("snag-{}-paths.txt", entry.id));
   loop {
-    let runner = match build_download_runner(YtdlpRunner::new(&app), &entry).await {
+    let _ = std::fs::remove_file(&paths_file);
+    let base = YtdlpRunner::new(&app).with_args([
+      "--print-to-file".to_string(),
+      "after_move:filepath".to_string(),
+      paths_file.display().to_string(),
+    ]);
+    let runner = match build_download_runner(base, &entry).await {
       Ok(runner) => runner,
       Err(err) => {
         emit_internal_fatal(&app, &entry, err.clone(), Some(err.clone()));
@@ -112,8 +124,9 @@ pub async fn run_ytdlp_download(
       .map_err(|err| YtdlpDownloadError::InvalidDiagnosticRules(err.to_string()))?;
 
     let permit = youtube::permit_for(&entry.url).await;
-    let attempt = run_attempt(&app, &entry, runner, matcher).await;
+    let attempt = run_attempt(&app, &entry, runner, matcher, &paths_file).await;
     drop(permit);
+    let _ = std::fs::remove_file(&paths_file);
 
     let (exit, log, diagnostics) = match attempt {
       Attempt::Done(result) => return result,
@@ -196,6 +209,7 @@ async fn run_attempt(
   entry: &DownloadEntry,
   runner: YtdlpRunner,
   matcher: DiagnosticMatcher,
+  paths_file: &Path,
 ) -> Attempt {
   let error_parser = YtdlpErrorParser::new(&entry.id, &entry.group_id, matcher);
   let partial_download_duration_secs = entry
@@ -258,6 +272,10 @@ async fn run_attempt(
           }
           YtdlpCommandEvent::Terminated(term) => {
             if term.code == Some(0) {
+              if !finish_files(app, entry, paths_file, &mut cancel_rx).await {
+                tracing::info!("Cancelled processing for group_id {}", entry.group_id);
+                return Attempt::Done(Ok(()));
+              }
               for diagnostic in diagnostics {
                 app.emit("media_diagnostic", diagnostic).ok();
               }
@@ -301,6 +319,77 @@ async fn run_attempt(
     None,
   );
   Attempt::Done(Err(YtdlpDownloadError::EventStreamEnded))
+}
+
+/// Post-processes every file yt-dlp finished (audio-only video downloads to
+/// m4a; VP9/AV1 to HEVC on macOS), reporting a "converting" stage in the row.
+/// Returns false when the download was cancelled meanwhile.
+async fn finish_files(
+  app: &AppHandle,
+  entry: &DownloadEntry,
+  paths_file: &Path,
+  cancel_rx: &mut watch::Receiver<bool>,
+) -> bool {
+  let Ok(listing) = tokio::fs::read_to_string(paths_file).await else {
+    return true;
+  };
+  let bin_dir = app.state::<PathsManager>().bin_dir().clone();
+  let apple_playback = cfg!(target_os = "macos")
+    && app
+      .state::<crate::SharedConfig>()
+      .load()
+      .output
+      .apple_playback;
+  for line in listing.lines().filter(|line| !line.trim().is_empty()) {
+    let path = PathBuf::from(line.trim());
+    if !path.is_file() {
+      continue;
+    }
+    let finished = postprocess::finish(&bin_dir, &path, apple_playback, cancel_rx, |event| {
+      emit_finish_event(app, entry, event)
+    })
+    .await;
+    if !finished {
+      return false;
+    }
+  }
+  true
+}
+
+fn emit_finish_event(app: &AppHandle, entry: &DownloadEntry, event: FinishEvent) {
+  match event {
+    FinishEvent::Converting => {
+      let stage = MediaProgressStage {
+        id: entry.id.clone(),
+        group_id: entry.group_id.clone(),
+        stage: ProgressStage::Converting,
+      };
+      app.emit("media_progress_stage", stage).ok();
+    }
+    FinishEvent::Progress(percent) => {
+      let progress = MediaProgress {
+        id: entry.id.clone(),
+        group_id: entry.group_id.clone(),
+        category: ProgressCategory::Video,
+        percentage: Some(percent),
+        speed_bps: None,
+        eta_secs: None,
+      };
+      app.emit("media_progress", progress).ok();
+    }
+    FinishEvent::Moved(path) => {
+      let destination = MediaDestination {
+        id: entry.id.clone(),
+        group_id: entry.group_id.clone(),
+        is_merged: false,
+        destination: MediaDestinationPath {
+          confidence: 100,
+          path: path.display().to_string(),
+        },
+      };
+      app.emit("media_destination", destination).ok();
+    }
+  }
 }
 
 /// Files a yt-dlp run has started writing (streams, fragments, thumbnail),

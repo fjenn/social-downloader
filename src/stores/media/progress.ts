@@ -46,6 +46,8 @@ export const useMediaProgressStore = defineStore('media-progress', () => {
     const existing = progress.value[payload.id];
     if (existing) {
       existing.stage = payload.stage;
+      // Conversion reports its own 0-100% after the download hit 100%.
+      if (payload.stage === ProgressStage.converting) existing.percentage = 0;
     } else {
       progress.value[payload.id] = {
         ...payload,

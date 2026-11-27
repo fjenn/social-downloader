@@ -187,6 +187,8 @@ pub struct OutputSettings {
   pub file_name_template: String,
   pub audio_file_name_template: String,
   pub restrict_filenames: bool,
+  /// macOS: re-encode VP9/AV1 downloads to HEVC so QuickTime can play them.
+  pub apple_playback: bool,
 }
 
 impl Default for OutputSettings {
@@ -203,6 +205,7 @@ impl Default for OutputSettings {
       file_name_template: "%(title).150B [%(id)s].%(ext)s".into(),
       audio_file_name_template: "%(title).150B [%(id)s].%(ext)s".into(),
       restrict_filenames: false,
+      apple_playback: true,
     }
   }
 }

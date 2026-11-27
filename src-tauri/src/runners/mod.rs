@@ -1,4 +1,5 @@
 pub mod override_resolver;
+pub mod postprocess;
 pub mod template_context;
 pub mod url_rewrite;
 pub mod youtube;

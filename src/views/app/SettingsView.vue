@@ -38,6 +38,15 @@
         </select>
       </settings-row>
 
+      <settings-row v-if="isMac" :label="t('settings.applePlayback')">
+        <input
+            v-model="applePlayback"
+            type="checkbox"
+            class="toggle toggle-sm"
+            :aria-label="t('settings.applePlayback')"
+        />
+      </settings-row>
+
       <settings-row :label="t('settings.language')">
         <label for="language" class="sr-only">{{ t('settings.language') }}</label>
         <select id="language" v-model="language" class="select select-sm rounded-full w-44">
@@ -94,6 +103,13 @@ const languageOptions = computed(() => Object.keys(availableLocales)
     return { value: code, label: language?.nativeName || language?.englishName || code };
   })
   .sort((a, b) => a.label.localeCompare(b.label)));
+
+const isMac = navigator.userAgent.includes('Mac');
+
+const applePlayback = computed<boolean>({
+  get: () => settingsStore.settings.output.applePlayback ?? true,
+  set: value => void patch({ output: { applePlayback: value } }),
+});
 
 const language = computed<LocaleOption>({
   get: () => settingsStore.settings.appearance.language,

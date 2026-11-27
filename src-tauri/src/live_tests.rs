@@ -15,6 +15,7 @@ use crate::models::download::{
 use crate::models::{ParsedMedia, ParsedSingleVideo, ProgressEvent, TrackType};
 use crate::parsers::ytdlp_info::parse_ytdlp_info;
 use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
+use crate::runners::postprocess::{self, FinishEvent};
 use crate::runners::template_context::TemplateContext;
 use crate::runners::youtube;
 use crate::runners::ytdlp_download::build_download_runner;
@@ -223,6 +224,34 @@ async fn download(
   }
 }
 
+/// The app's post-download step: m4a for audio-only, HEVC for VP9/AV1 on Mac.
+async fn finish(file: &Path) -> PathBuf {
+  let (_cancel_tx, mut cancel_rx) = tokio::sync::watch::channel(true);
+  let mut result = file.to_path_buf();
+  let mut converted = false;
+  let mut last_percent = 0.0;
+  let finished = postprocess::finish(
+    &bin_dir(),
+    file,
+    cfg!(target_os = "macos"),
+    &mut cancel_rx,
+    |event| match event {
+      FinishEvent::Converting => converted = true,
+      FinishEvent::Progress(percent) => last_percent = percent,
+      FinishEvent::Moved(path) => result = path,
+    },
+  )
+  .await;
+  assert!(finished);
+  if converted {
+    println!(
+      "LIVE converted {} ({last_percent:.0}%)",
+      result.file_name().unwrap().to_string_lossy()
+    );
+  }
+  result
+}
+
 #[derive(Debug, Default)]
 struct Probe {
   width: u64,
@@ -270,7 +299,8 @@ async fn check(
   let fetched = fetch(url, &out_dir).await;
   assert!(fetched.media.title.is_some(), "{name}: no title");
   let download_url = fetched.media.url.clone().unwrap_or_else(|| url.to_string());
-  let downloaded = download(&download_url, track_type.clone(), section_secs, &out_dir).await;
+  let mut downloaded = download(&download_url, track_type.clone(), section_secs, &out_dir).await;
+  downloaded.file = finish(&downloaded.file).await;
   let probe = probe(&downloaded.file);
   let size = std::fs::metadata(&downloaded.file)
     .map(|m| m.len())
@@ -292,12 +322,27 @@ async fn check(
     downloaded.last_percent,
   );
 
-  let _ = std::fs::remove_dir_all(&out_dir);
+  if std::env::var_os("SNAG_LIVE_KEEP").is_none() {
+    let _ = std::fs::remove_dir_all(&out_dir);
+  }
 
   assert!(downloaded.progress_events > 0, "{name}: no progress events");
   assert!(probe.acodec.is_some(), "{name}: no audio stream");
-  if matches!(track_type, TrackType::Audio) {
+  if cfg!(target_os = "macos") {
+    assert!(
+      !matches!(probe.vcodec.as_deref(), Some("vp9" | "av1")),
+      "{name}: {:?} left unconverted for Apple players",
+      probe.vcodec
+    );
+  }
+  if matches!(track_type, TrackType::Audio) || min_height == 0 {
     assert!(probe.vcodec.is_none(), "{name}: audio file has video");
+    if matches!(track_type, TrackType::Both) {
+      assert!(
+        downloaded.file.extension().is_some_and(|ext| ext == "m4a"),
+        "{name}: audio-only video download not saved as m4a"
+      );
+    }
   } else {
     assert!(probe.vcodec.is_some(), "{name}: no video stream");
     assert!(
@@ -557,4 +602,18 @@ async fn live_soundcloud() {
     0,
   )
   .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_soundcloud_video_mode() {
+  let (_, probe) = check(
+    "soundcloud_video",
+    "https://soundcloud.com/ethmusic/lostin-powers-she-so-heavy",
+    TrackType::Both,
+    Some(8),
+    0,
+  )
+  .await;
+  assert_eq!(probe.acodec.as_deref(), Some("aac"));
 }
