@@ -1,0 +1,156 @@
+name: Release
+
+# Tag v<version> (or v<version>-rc.N) -> Mac universal DMG (Developer ID signed + notarized),
+# Windows x64 NSIS (unsigned), Linux x64 AppImage, collected into one DRAFT GitHub release
+# (publish it by hand after a look). Tags with "-rc." become prereleases.
+# Secrets (optional; missing ones degrade the Mac build to unsigned, never fail the release):
+#   MACOS_CERTIFICATE, MACOS_CERTIFICATE_PASSWORD   Developer ID Application .p12 (base64) + password
+#   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER_ID   App Store Connect key (.p8 base64) for notarytool
+# A manual run (workflow_dispatch) is a dry run: build artifacts only.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  meta:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          conf=$(jq -r .version src-tauri/tauri.conf.json)
+          tag=""
+          version="$conf"
+          prerelease=false
+          if [ "$REF_TYPE" = tag ]; then
+            tag="$REF_NAME"
+            version="${tag#v}"
+            if [ "${version%%-rc.*}" != "$conf" ]; then
+              echo "::error::tag $tag does not match version $conf in src-tauri/tauri.conf.json (expected v$conf or v$conf-rc.N)"; exit 1
+            fi
+            case "$tag" in *-rc.*) prerelease=true ;; esac
+          fi
+          { echo "version=$version"; echo "tag=$tag"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
+          echo "Snag $version, tag '${tag:-<dry run>}', prerelease=$prerelease"
+
+  build:
+    needs: meta
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, triple: universal-apple-darwin, args: "--target universal-apple-darwin --bundles dmg", name: mac-universal, ext: dmg }
+          - { os: windows-latest, triple: x86_64-pc-windows-msvc, args: "--bundles nsis", name: windows-x64-setup, ext: exe }
+          - { os: ubuntu-22.04, triple: x86_64-unknown-linux-gnu, args: "--bundles appimage", name: linux-x86_64, ext: AppImage }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+      HAS_CERT: ${{ secrets.MACOS_CERTIFICATE != '' }}
+      HAS_NOTARY: ${{ secrets.APPLE_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.os == 'macos-15' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Linux system dependencies
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libfuse2
+      - run: npm ci
+      - name: Fetch sidecars
+        shell: bash
+        run: |
+          if [ -f scripts/fetch-sidecars.sh ]; then bash scripts/fetch-sidecars.sh "${{ matrix.triple }}"
+          else echo "::warning::scripts/fetch-sidecars.sh missing: building without sidecars"; fi
+      # Tauri imports MACOS_CERTIFICATE into its own throwaway keychain; the notary key is a file
+      - name: Notary key
+        if: matrix.os == 'macos-15' && env.HAS_CERT == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          APPLE_API_KEY_B64: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          (umask 077; printf '%s' "$APPLE_API_KEY_B64" | base64 --decode > "$RUNNER_TEMP/notary.p8")
+          echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+      - name: Warn when the Mac build is unsigned
+        if: matrix.os == 'macos-15' && env.HAS_CERT != 'true'
+        run: echo "::warning::no MACOS_CERTIFICATE secret, so the Mac DMG is not Developer ID signed or notarized"
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          APPLE_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY_ID }}
+        with:
+          args: ${{ matrix.args }}
+      - name: Rename to the release convention
+        shell: bash
+        run: |
+          mkdir -p out
+          f=$(find src-tauri/target -path '*bundle*' -name '*.${{ matrix.ext }}' ! -name '*.sig' | head -1)
+          [ -n "$f" ] || { echo "::error::no .${{ matrix.ext }} bundle found"; exit 1; }
+          case "${{ matrix.name }}" in
+            mac-universal) out="Snag-$VERSION-mac-universal.dmg" ;;
+            windows-x64-setup) out="Snag-$VERSION-windows-x64-setup.exe" ;;
+            linux-x86_64) out="Snag-$VERSION-linux-x86_64.AppImage" ;;
+          esac
+          cp "$f" "out/$out"
+          ls -la out
+      - name: Verify Mac signature
+        if: matrix.os == 'macos-15' && env.HAS_CERT == 'true'
+        run: |
+          app=$(find src-tauri/target -type d -path '*bundle/macos/*.app' | head -1)
+          codesign --verify --deep --strict --verbose=2 "$app"
+          if [ "$HAS_NOTARY" = true ]; then xcrun stapler validate "$app"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    if: needs.meta.outputs.tag != ''
+    needs: [meta, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.meta.outputs.tag }}
+      PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+          merge-multiple: true
+      - name: Draft release
+        run: |
+          ls -la dl
+          (cd dl && sha256sum Snag-* > SHA256SUMS.txt)
+          flags=(--draft --title "Snag ${TAG#v}" --generate-notes)
+          [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" dl/*
+          echo "::notice::draft release $TAG ready: check it, then publish by hand"
