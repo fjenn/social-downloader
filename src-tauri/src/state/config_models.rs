@@ -166,7 +166,7 @@ impl Default for AudioOutputSettings {
   fn default() -> Self {
     Self {
       policy: TranscodePolicy::AllowReencode,
-      format: AudioFormat::Mp3,
+      format: AudioFormat::M4a,
       postprocess_preset: AudioPostprocessPreset::None,
       postprocess_args: String::new(),
     }
@@ -200,8 +200,8 @@ impl Default for OutputSettings {
       precise_cuts: false,
       reverse_playlist_numbering: false,
       download_dir: None,
-      file_name_template: "%(title).200s-(%(height)sp%(fps).0d).%(ext)s".into(),
-      audio_file_name_template: "%(title).200s-(%(abr)dk).%(ext)s".into(),
+      file_name_template: "%(title).150B [%(id)s].%(ext)s".into(),
+      audio_file_name_template: "%(title).150B [%(id)s].%(ext)s".into(),
       restrict_filenames: false,
     }
   }

@@ -230,6 +230,11 @@ fn audio_sort_fields(
   sort
 }
 
+/// Best quality first: highest resolution, then frame rate and HDR, then the
+/// most efficient codec (yt-dlp's order: av01 > vp9 > hevc > h264). An
+/// explicit quality cap (height/fps) or codec choice from the caller wins.
+/// AAC audio is preferred for mp4 output so the merge can stay in mp4; the
+/// container fallback to mkv lives in the output args.
 fn video_sort_fields(
   format_options: &FormatOptions,
   output_settings: &OutputSettings,
@@ -252,11 +257,15 @@ fn video_sort_fields(
     sort.push(format!("fps:{fps}"));
   }
 
-  if let Some(video_encoding) = non_empty(format_options.video_encoding.as_deref()) {
-    sort.push(format!("vcodec:{video_encoding}"));
-  } else if matches!(output_settings.video.container, VideoContainer::Mp4) {
-    sort.push("vcodec:avc1");
+  sort.push("res");
+  sort.push("fps");
+  sort.push("hdr:12");
+
+  match non_empty(format_options.video_encoding.as_deref()) {
+    Some(video_encoding) => sort.push(format!("vcodec:{video_encoding}")),
+    None => sort.push("vcodec"),
   }
+  sort.push("vbr");
 
   if matches!(format_options.track_type, TrackType::Both) {
     if let Some(audio_encoding) = non_empty(format_options.audio_encoding.as_deref()) {
@@ -264,6 +273,7 @@ fn video_sort_fields(
     } else if matches!(output_settings.video.container, VideoContainer::Mp4) {
       sort.push("acodec:aac");
     }
+    sort.push("abr");
   }
 
   if matches!(output_settings.video.container, VideoContainer::Mp4) {
