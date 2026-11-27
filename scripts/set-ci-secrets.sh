@@ -19,9 +19,7 @@ repo="${1:?usage: $0 <owner/repo>}"
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 pw="$(openssl rand -base64 24)"
 security export -k login.keychain-db -t identities -f pkcs12 -P "$pw" -o "$tmp/id.p12" >/dev/null
-# the export holds every identity; keep only the Developer ID one
-openssl pkcs12 -in "$tmp/id.p12" -passin "pass:$pw" -nodes -legacy 2>/dev/null > "$tmp/all.pem" || \
-  openssl pkcs12 -in "$tmp/id.p12" -passin "pass:$pw" -nodes > "$tmp/all.pem"
+# note: exports every login identity; the signing step picks the Developer ID one
 security find-identity -v -p codesigning | grep -q "$SIGN_IDENTITY" || { echo "identity not found: $SIGN_IDENTITY" >&2; exit 1; }
 
 b64() { base64 < "$1" | tr -d '\n'; }
