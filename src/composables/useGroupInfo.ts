@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n';
 import { Group } from '../tauri/types/group';
 import { detectPlatform } from '../helpers/platforms';
 import { useMediaDiagnosticsStore } from '../stores/media/diagnostics';
+import { cleanTitle } from '../helpers/title';
 
 export function formatClock(totalSeconds?: number): string {
   if (!totalSeconds || totalSeconds <= 0) return '';
@@ -19,7 +20,10 @@ export function useGroupInfo(group: MaybeRefOrGetter<Group>) {
   const diagnosticsStore = useMediaDiagnosticsStore();
 
   const platform = computed(() => detectPlatform(toValue(group).url));
-  const title = computed(() => toValue(group).title ?? toValue(group).url);
+  const title = computed(() => {
+    const raw = toValue(group).title;
+    return raw ? cleanTitle(raw, platform.value?.name) : toValue(group).url;
+  });
   const duration = computed(() => formatClock(toValue(group).duration));
   const source = computed(() => platform.value?.name ?? toValue(group).extractor ?? '');
 
