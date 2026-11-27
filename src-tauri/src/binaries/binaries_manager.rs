@@ -99,6 +99,9 @@ pub struct BinariesManager<R: Runtime = Wry> {
   app: AppHandle<R>,
   client: reqwest::Client,
   bin_dir: PathBuf,
+  /// Serialises installs: the startup sync and the frontend's
+  /// `binaries_ensure` wait for each other instead of racing.
+  install_lock: tokio::sync::Mutex<()>,
 }
 
 impl<R: Runtime> BinariesManager<R> {
@@ -112,6 +115,7 @@ impl<R: Runtime> BinariesManager<R> {
       app: app.clone(),
       client: reqwest::Client::new(),
       bin_dir,
+      install_lock: tokio::sync::Mutex::new(()),
     }
   }
 
@@ -197,7 +201,21 @@ impl<R: Runtime> BinariesManager<R> {
     Ok(CheckResult { tools })
   }
 
+  /// Startup sync, independent of the frontend: installs missing tools, and
+  /// updates outdated ones when `allow_updates` is set.
+  pub async fn sync_on_startup(&self, allow_updates: bool) -> Result<Vec<String>, AnyError> {
+    let mut tools = self.check().await?.tools;
+    if !allow_updates {
+      tools.retain(|tool| self.canonical_path(tool).is_ok_and(|path| !path.exists()));
+    }
+    if !tools.is_empty() {
+      self.ensure(Some(&tools)).await?;
+    }
+    Ok(tools)
+  }
+
   pub async fn ensure(&self, allow: Option<&[String]>) -> Result<(), AnyError> {
+    let _install = self.install_lock.lock().await;
     let bin = &self.bin_dir;
     tokio::fs::create_dir_all(&bin).await?;
 

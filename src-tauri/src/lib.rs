@@ -16,7 +16,6 @@ mod tray;
 mod window;
 
 use crate::binaries::binaries_manager::BinariesManager;
-use crate::binaries::binaries_state::BinariesState;
 use crate::commands::*;
 use crate::i18n::I18nManager;
 use crate::logging::LogStoreState;
@@ -119,8 +118,8 @@ pub fn run() {
       handle.manage(DownloadSender(download_dispatcher.sender()));
 
       // setup binaries
-      handle.manage(BinariesState::default());
       handle.manage(BinariesManager::new(handle));
+      sync_binaries_on_startup(handle);
 
       // configure app menu
       setup_menu(handle);
@@ -215,6 +214,21 @@ pub fn init_tracing() {
   );
 
   tracing_subscriber::registry().with(fmt_layer).init();
+}
+
+/// Installs yt-dlp, ffmpeg, ffprobe and deno on first run (and updates them
+/// when "update binaries" is on) without waiting for the frontend to ask.
+fn sync_binaries_on_startup(app: &AppHandle) {
+  let allow_updates = app.state::<SharedConfig>().load().update.update_binaries;
+  let app = app.clone();
+  tauri::async_runtime::spawn(async move {
+    let manager = app.state::<BinariesManager>();
+    match manager.sync_on_startup(allow_updates).await {
+      Ok(tools) if tools.is_empty() => tracing::info!("binaries up to date"),
+      Ok(tools) => tracing::info!("installed binaries on startup: {tools:?}"),
+      Err(err) => tracing::warn!("startup binaries sync failed: {err}"),
+    }
+  });
 }
 
 pub fn init_autostart(app: &AppHandle) {

@@ -12,11 +12,12 @@ use crate::binaries::binaries_manager::BinariesManager;
 use crate::models::download::{
   DownloadOverrides, DownloadSection, FormatOptions, OutputOverrides, PartialDownloadOverride,
 };
-use crate::models::{MediaDestination, ParsedMedia, ParsedSingleVideo, ProgressEvent, TrackType};
+use crate::models::{ParsedMedia, ParsedSingleVideo, ProgressEvent, TrackType};
 use crate::parsers::ytdlp_info::parse_ytdlp_info;
 use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
 use crate::runners::template_context::TemplateContext;
-use crate::runners::ytdlp_download::{build_download_runner, finalize_container};
+use crate::runners::youtube;
+use crate::runners::ytdlp_download::build_download_runner;
 use crate::runners::ytdlp_info::build_info_runner;
 use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
 use crate::scheduling::download_pipeline::DownloadEntry;
@@ -101,6 +102,7 @@ async fn fetch(url: &str, out_dir: &Path) -> Fetched {
     };
   }
 
+  let _permit = youtube::permit_for(url).await;
   let output = build_info_runner(runner(out_dir), url, None, None)
     .output()
     .await
@@ -160,6 +162,7 @@ async fn download(
       values: HashMap::new(),
     },
   };
+  let _permit = youtube::permit_for(url).await;
   let (mut rx, _child) = build_download_runner(runner(out_dir), &entry)
     .await
     .expect("download args")
@@ -175,7 +178,6 @@ async fn download(
   let mut progress_events = 0;
   let mut last_percent = 0.0;
   let mut log = Vec::new();
-  let mut destination: Option<MediaDestination> = None;
   let code = loop {
     match tokio::time::timeout(Duration::from_secs(300), rx.recv())
       .await
@@ -191,14 +193,7 @@ async fn download(
                 last_percent = percent;
               }
             }
-            ProgressEvent::Destination(dest) => {
-              if destination.as_ref().is_none_or(|best: &MediaDestination| {
-                dest.destination.confidence >= best.destination.confidence
-              }) {
-                destination = Some(dest);
-              }
-            }
-            ProgressEvent::StageChange(_) => {}
+            ProgressEvent::Destination(_) | ProgressEvent::StageChange(_) => {}
           }
         }
         log.push(line);
@@ -209,9 +204,6 @@ async fn download(
     }
   };
   assert_eq!(code, Some(0), "download failed:\n{}", log.join("\n"));
-  if let Some(moved) = finalize_container(destination, &bin_dir()).await {
-    println!("LIVE remuxed mkv -> {}", moved.destination.path);
-  }
 
   let file = std::fs::read_dir(out_dir)
     .expect("out dir")
@@ -323,10 +315,8 @@ async fn check(
 async fn live_00_install_binaries() {
   let app = tauri::test::mock_app();
   let manager = BinariesManager::with_bin_dir(app.handle(), bin_dir());
-  let plan = manager.check().await.expect("manifest check");
-  println!("LIVE binaries to install: {:?}", plan.tools);
-  let allow: Vec<String> = TOOLS.iter().map(|t| (*t).to_string()).collect();
-  manager.ensure(Some(&allow)).await.expect("install");
+  let installed = manager.sync_on_startup(true).await.expect("startup sync");
+  println!("LIVE binaries installed on startup: {installed:?}");
   for tool in TOOLS {
     assert!(exe(tool).is_file(), "{tool} missing after install");
   }

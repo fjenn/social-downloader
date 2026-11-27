@@ -90,11 +90,10 @@ fn push_video_output_args(
     }
     VideoPostprocessOperation::Remux => {
       let container = plan.container.expect("remux plan should have a container");
-      let (merge_format, remux_rule) = remux_targets(container, plan.postprocessor_args.is_some());
       args.push("--merge-output-format".into());
-      args.push(merge_format.into());
+      args.push(container.into());
       args.push("--remux-video".into());
-      args.push(remux_rule.into());
+      args.push(container.into());
 
       if output_settings.add_thumbnail {
         args.push("--embed-thumbnail".into());
@@ -141,18 +140,6 @@ fn push_common_output_flags(
     if output_settings.precise_cuts {
       args.push("--force-keyframes-at-cuts".into());
     }
-  }
-}
-
-/// Plain mp4 output means "mp4 when the codecs allow it, otherwise mkv":
-/// yt-dlp merges into the first compatible container in the list (VP9/Opus
-/// streams land in mkv), and a lone webm download is remuxed to mkv. Presets
-/// that pass ffmpeg args to the remuxer (e.g. `-brand mp42`) need a strict
-/// mp4, so they keep the forced container.
-fn remux_targets(container: &'static str, strict: bool) -> (&'static str, &'static str) {
-  match container {
-    "mp4" if !strict => ("mp4/mkv", "webm>mkv"),
-    other => (other, other),
   }
 }
 

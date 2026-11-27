@@ -147,7 +147,7 @@ fn video_format_args_include_track_and_encoding_preferences() {
   assert_eq!(args[2], "-S");
   assert_eq!(
     args[3],
-    "lang:ja,height:1080,fps:60,res,fps,hdr:12,vcodec:avc1,vbr,vext:mp4,vext:m4a"
+    "lang:ja,height:1080,fps:60,res,fps,vcodec:avc1,vbr,vext:mp4,aext:m4a"
   );
 }
 
@@ -169,7 +169,7 @@ fn both_format_args_include_audio_and_video_encoding_preferences() {
   assert_eq!(args[2], "-S");
   assert_eq!(
     args[3],
-    "lang:fr-FR,height:720,fps:30,res,fps,hdr:12,vcodec:vp9,vbr,acodec:opus,abr,vext:mp4,vext:m4a"
+    "lang:fr-FR,height:720,fps:30,res,fps,vcodec:vp9,acodec:opus,vbr,abr,vext:mp4,aext:m4a"
   );
 }
 
@@ -220,7 +220,7 @@ fn video_format_args_with_height_fps_and_mp4_bias() {
     "-f",
     "bv[height<=720][fps<=60]/bv[height<=720]/bv[fps<=60]/bv/b[height<=720][fps<=60]/b[height<=720]/b[fps<=60]/b",
     "-S",
-    "lang,height:720,fps:60,res,fps,hdr:12,vcodec,vbr,vext:mp4,vext:m4a",
+    "lang,height:720,fps:60,res,fps,vcodec:h264,vbr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -262,7 +262,7 @@ fn both_format_args_uses_both_selector_and_mp4_bias() {
     "-f",
     "bv*[height<=1080][fps<=30]+ba/b[height<=1080][fps<=30]/bv*[height<=1080]+ba/b[height<=1080]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:1080,fps:30,res,fps,hdr:12,vcodec,vbr,acodec:aac,abr,vext:mp4,vext:m4a",
+    "lang,height:1080,fps:30,res,fps,vcodec:h264,acodec:aac,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -272,7 +272,7 @@ fn both_format_args_uses_both_selector_and_mp4_bias() {
 }
 
 #[test]
-fn video_format_args_with_mp4_sort_best_quality_first() {
+fn video_format_args_with_mp4_prefer_h264_at_equal_resolution() {
   let format_options = make_video_format_options(Some(720), Some(60));
   let settings = OutputSettings::default();
 
@@ -282,7 +282,7 @@ fn video_format_args_with_mp4_sort_best_quality_first() {
     "-f",
     "bv[height<=720][fps<=60]/bv[height<=720]/bv[fps<=60]/bv/b[height<=720][fps<=60]/b[height<=720]/b[fps<=60]/b",
     "-S",
-    "lang,height:720,fps:60,res,fps,hdr:12,vcodec,vbr,vext:mp4,vext:m4a",
+    "lang,height:720,fps:60,res,fps,vcodec:h264,vbr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -302,7 +302,7 @@ fn both_format_args_with_mp4_prefer_aac_audio() {
     "-f",
     "bv*[height<=1080][fps<=30]+ba/b[height<=1080][fps<=30]/bv*[height<=1080]+ba/b[height<=1080]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:1080,fps:30,res,fps,hdr:12,vcodec,vbr,acodec:aac,abr,vext:mp4,vext:m4a",
+    "lang,height:1080,fps:30,res,fps,vcodec:h264,acodec:aac,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -345,7 +345,7 @@ fn both_format_args_with_explicit_audio_encoding_skips_default_aac_bias() {
     "-f",
     "bv*[height<=720][fps<=30]+ba/b[height<=720][fps<=30]/bv*[height<=720]+ba/b[height<=720]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:720,fps:30,res,fps,hdr:12,vcodec,vbr,acodec:opus,abr,vext:mp4,vext:m4a",
+    "lang,height:720,fps:30,res,fps,vcodec:h264,acodec:opus,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -365,7 +365,7 @@ fn both_format_args_use_bounded_resolution_filters_for_4k_selection() {
     "-f",
     "bv*[height<=2160][fps<=30]+ba/b[height<=2160][fps<=30]/bv*[height<=2160]+ba/b[height<=2160]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:2160,fps:30,res,fps,hdr:12,vcodec,vbr,acodec:aac,abr,vext:mp4,vext:m4a",
+    "lang,height:2160,fps:30,res,fps,vcodec:h264,acodec:aac,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -519,9 +519,9 @@ fn video_output_args_allow_reencode_remuxes_mp4() {
     "--output-na-placeholder",
     "",
     "--merge-output-format",
-    "mp4/mkv",
+    "mp4",
     "--remux-video",
-    "webm>mkv",
+    "mp4",
     "--embed-thumbnail",
     "--add-metadata",
   ]
@@ -767,9 +767,9 @@ fn both_track_type_uses_video_policy_for_output() {
     "--output-na-placeholder",
     "",
     "--merge-output-format",
-    "mp4/mkv",
+    "mp4",
     "--remux-video",
-    "webm>mkv",
+    "mp4",
     "--embed-thumbnail",
     "--add-metadata",
   ]

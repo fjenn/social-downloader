@@ -3,6 +3,7 @@ use crate::models::download::{DownloadOverrides, FormatOptions};
 use crate::models::{MediaDiagnosticPayload, MediaFatalPayload, ParsedMedia, TrackType};
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_info::parse_ytdlp_info;
+use crate::runners::youtube;
 use crate::runners::ytdlp_runner::YtdlpRunner;
 use crate::snapchat;
 use std::borrow::Cow;
@@ -81,8 +82,6 @@ pub async fn run_ytdlp_info_fetch(
     };
   }
 
-  let runner = build_info_runner(YtdlpRunner::new(app), url, format, overrides.as_ref());
-
   let matcher = match DiagnosticMatcher::from_json(RULES_JSON) {
     Ok(m) => m,
     Err(e) => {
@@ -101,20 +100,46 @@ pub async fn run_ytdlp_info_fetch(
 
   let error_parser = YtdlpErrorParser::new(&id, &group_id, matcher);
 
-  let output = match runner.output().await {
-    Ok(o) => o,
-    Err(e) => {
-      let _ = app.emit(
-        "media_fatal",
-        MediaFatalPayload::with_exit(
-          group_id.clone(),
-          id.clone(),
-          1,
-          format!("Failed to spawn yt-dlp: {e}"),
-        ),
-      );
-      return Err(YtdlpInfoFetchError::RunnerFailed(e));
+  let mut blocked_retries = 0;
+  let output = loop {
+    let runner = build_info_runner(
+      YtdlpRunner::new(app),
+      url,
+      format.clone(),
+      overrides.as_ref(),
+    );
+    let permit = youtube::permit_for(url).await;
+    let result = runner.output().await;
+    drop(permit);
+    let output = match result {
+      Ok(o) => o,
+      Err(e) => {
+        let _ = app.emit(
+          "media_fatal",
+          MediaFatalPayload::with_exit(
+            group_id.clone(),
+            id.clone(),
+            1,
+            format!("Failed to spawn yt-dlp: {e}"),
+          ),
+        );
+        return Err(YtdlpInfoFetchError::RunnerFailed(e));
+      }
+    };
+    if !output.status.success()
+      && youtube::should_retry(
+        url,
+        &String::from_utf8_lossy(&output.stderr),
+        blocked_retries,
+      )
+    {
+      let delay = youtube::backoff(blocked_retries);
+      blocked_retries += 1;
+      tracing::info!("YouTube blocked info fetch {id}; retry {blocked_retries} in {delay:?}");
+      tokio::time::sleep(delay).await;
+      continue;
     }
+    break output;
   };
 
   let stdout_text = String::from_utf8_lossy(&output.stdout);

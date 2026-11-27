@@ -230,17 +230,20 @@ fn audio_sort_fields(
   sort
 }
 
-/// Best quality first: highest resolution, then frame rate and HDR, then the
-/// most efficient codec (yt-dlp's order: av01 > vp9 > hevc > h264). An
-/// explicit quality cap (height/fps) or codec choice from the caller wins.
-/// AAC audio is preferred for mp4 output so the merge can stay in mp4; the
-/// container fallback to mkv lives in the output args.
+/// Highest resolution and frame rate always win. Between formats of equal
+/// resolution and fps, mp4 output prefers the most compatible codecs:
+/// `vcodec:h264` ranks h264 > hevc > vp9 > av1 (yt-dlp ranks codecs at or
+/// below the limit first, then the ones above it from the lowest up), and
+/// `acodec:aac` prefers AAC/m4a audio. A quality cap (height/fps) or an
+/// explicit codec from the caller takes precedence. mkv output keeps
+/// yt-dlp's efficiency order (av1 > vp9 > hevc > h264) and HDR.
 fn video_sort_fields(
   format_options: &FormatOptions,
   output_settings: &OutputSettings,
   audio_track_pref: &TrackPreference,
   video_track_pref: &TrackPreference,
 ) -> FormatSort {
+  let mp4 = matches!(output_settings.video.container, VideoContainer::Mp4);
   let mut sort = FormatSort::new();
   sort.prefer_language(
     video_track_pref
@@ -259,26 +262,32 @@ fn video_sort_fields(
 
   sort.push("res");
   sort.push("fps");
-  sort.push("hdr:12");
 
   match non_empty(format_options.video_encoding.as_deref()) {
     Some(video_encoding) => sort.push(format!("vcodec:{video_encoding}")),
-    None => sort.push("vcodec"),
+    None if mp4 => sort.push("vcodec:h264"),
+    None => {
+      sort.push("hdr:12");
+      sort.push("vcodec");
+    }
   }
-  sort.push("vbr");
 
   if matches!(format_options.track_type, TrackType::Both) {
     if let Some(audio_encoding) = non_empty(format_options.audio_encoding.as_deref()) {
       sort.push(format!("acodec:{audio_encoding}"));
-    } else if matches!(output_settings.video.container, VideoContainer::Mp4) {
+    } else if mp4 {
       sort.push("acodec:aac");
     }
+  }
+
+  sort.push("vbr");
+  if matches!(format_options.track_type, TrackType::Both) {
     sort.push("abr");
   }
 
-  if matches!(output_settings.video.container, VideoContainer::Mp4) {
+  if mp4 {
     sort.push("vext:mp4");
-    sort.push("vext:m4a");
+    sort.push("aext:m4a");
   } else {
     sort.push("vext");
   }
