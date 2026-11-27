@@ -1,0 +1,570 @@
+//! Live end-to-end checks against real public URLs, through the same code the
+//! app runs: binaries install (signed manifest), metadata fetch
+//! (`build_info_runner` / Snapchat module), download (`build_download_runner`
+//! + `YtdlpRunner::spawn` + the progress parser), then ffprobe on the result.
+//!
+//! Ignored by default (network, ~100 MB of tools). Run with:
+//!   SNAG_LIVE_DIR=/some/scratch cargo test live_ -- --ignored --test-threads=4
+//! Run `live_00_install_binaries` first (or together; the others wait for it).
+//! Downloaded media is deleted after each check; delete SNAG_LIVE_DIR when done.
+
+use crate::binaries::binaries_manager::BinariesManager;
+use crate::models::download::{
+  DownloadOverrides, DownloadSection, FormatOptions, OutputOverrides, PartialDownloadOverride,
+};
+use crate::models::{MediaDestination, ParsedMedia, ParsedSingleVideo, ProgressEvent, TrackType};
+use crate::parsers::ytdlp_info::parse_ytdlp_info;
+use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
+use crate::runners::template_context::TemplateContext;
+use crate::runners::ytdlp_download::{build_download_runner, finalize_container};
+use crate::runners::ytdlp_info::build_info_runner;
+use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
+use crate::scheduling::download_pipeline::DownloadEntry;
+use crate::snapchat;
+use crate::state::config_models::Config;
+use crate::state::preferences_models::Preferences;
+use serde_json::Value;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+
+const TOOLS: [&str; 4] = ["yt-dlp", "ffmpeg", "ffprobe", "deno"];
+
+fn live_dir() -> PathBuf {
+  std::env::var_os("SNAG_LIVE_DIR")
+    .map(PathBuf::from)
+    .unwrap_or_else(|| std::env::temp_dir().join("snag-live"))
+}
+
+fn bin_dir() -> PathBuf {
+  live_dir().join("bin")
+}
+
+fn exe(name: &str) -> PathBuf {
+  bin_dir().join(if cfg!(windows) {
+    format!("{name}.exe")
+  } else {
+    name.to_string()
+  })
+}
+
+async fn wait_for_binaries() {
+  for _ in 0..600 {
+    if TOOLS.iter().all(|tool| exe(tool).is_file()) && bin_dir().join("metadata.json").is_file() {
+      return;
+    }
+    tokio::time::sleep(Duration::from_secs(1)).await;
+  }
+  panic!("binaries not installed; run live_00_install_binaries");
+}
+
+fn runner(out_dir: &Path) -> YtdlpRunner {
+  YtdlpRunner::from_parts(
+    Arc::new(Config::default()),
+    Arc::new(Preferences::default()),
+    bin_dir(),
+    out_dir.to_path_buf(),
+  )
+}
+
+fn format(track_type: TrackType) -> FormatOptions {
+  FormatOptions {
+    track_type,
+    abr: None,
+    height: None,
+    fps: None,
+    audio_encoding: None,
+    video_encoding: None,
+    audio_track: None,
+    video_track: None,
+  }
+}
+
+struct Fetched {
+  media: ParsedSingleVideo,
+  /// yt-dlp's chosen format id(s) for the default (best) selection.
+  chosen_format: Option<String>,
+}
+
+async fn fetch(url: &str, out_dir: &Path) -> Fetched {
+  if snapchat::is_snapchat_url(url) {
+    let parsed = snapchat::fetch_parsed(url, "live".into())
+      .await
+      .expect("snapchat fetch");
+    let ParsedMedia::Single(media) = parsed else {
+      panic!("expected a single Snapchat video");
+    };
+    return Fetched {
+      media,
+      chosen_format: None,
+    };
+  }
+
+  let output = build_info_runner(runner(out_dir), url, None, None)
+    .output()
+    .await
+    .expect("spawn yt-dlp");
+  let stdout = String::from_utf8_lossy(&output.stdout);
+  assert!(
+    output.status.success(),
+    "info fetch failed: {}",
+    String::from_utf8_lossy(&output.stderr)
+  );
+  let raw: Value = serde_json::from_str(&stdout).expect("json");
+  let ParsedMedia::Single(media) = parse_ytdlp_info(&stdout, "live".into()).expect("parse") else {
+    panic!("expected a single video");
+  };
+  Fetched {
+    media,
+    chosen_format: raw
+      .get("format_id")
+      .and_then(Value::as_str)
+      .map(str::to_string),
+  }
+}
+
+struct Downloaded {
+  file: PathBuf,
+  progress_events: usize,
+  last_percent: f64,
+}
+
+async fn download(
+  url: &str,
+  track_type: TrackType,
+  section_secs: Option<u32>,
+  out_dir: &Path,
+) -> Downloaded {
+  let overrides = section_secs.map(|secs| DownloadOverrides {
+    output: Some(OutputOverrides {
+      partial_download: Some(PartialDownloadOverride {
+        section: Some(DownloadSection {
+          id: "live".into(),
+          start: "00:00:00".into(),
+          end: format!("00:00:{secs:02}"),
+        }),
+      }),
+      ..Default::default()
+    }),
+    ..Default::default()
+  });
+  let entry = DownloadEntry {
+    group_id: "live".into(),
+    id: "live".into(),
+    url: url.into(),
+    format: format(track_type.clone()),
+    subtitle_inventory: None,
+    overrides,
+    template_context: TemplateContext {
+      values: HashMap::new(),
+    },
+  };
+  let (mut rx, _child) = build_download_runner(runner(out_dir), &entry)
+    .await
+    .expect("download args")
+    .spawn()
+    .expect("spawn yt-dlp");
+
+  let mut parser = YtdlpProgressParser::new(
+    "live",
+    "live",
+    progress_category_for_track_type(&track_type),
+    None,
+  );
+  let mut progress_events = 0;
+  let mut last_percent = 0.0;
+  let mut log = Vec::new();
+  let mut destination: Option<MediaDestination> = None;
+  let code = loop {
+    match tokio::time::timeout(Duration::from_secs(300), rx.recv())
+      .await
+      .expect("download timed out")
+    {
+      Some(YtdlpCommandEvent::Stdout(line) | YtdlpCommandEvent::Stderr(line)) => {
+        let line = String::from_utf8_lossy(&line).to_string();
+        for event in parser.parse_line(&line) {
+          match event {
+            ProgressEvent::Progress(progress) => {
+              progress_events += 1;
+              if let Some(percent) = progress.percentage {
+                last_percent = percent;
+              }
+            }
+            ProgressEvent::Destination(dest) => {
+              if destination.as_ref().is_none_or(|best: &MediaDestination| {
+                dest.destination.confidence >= best.destination.confidence
+              }) {
+                destination = Some(dest);
+              }
+            }
+            ProgressEvent::StageChange(_) => {}
+          }
+        }
+        log.push(line);
+      }
+      Some(YtdlpCommandEvent::Terminated(term)) => break term.code,
+      Some(YtdlpCommandEvent::Error(err)) => panic!("runner error: {err}"),
+      None => panic!("event stream ended"),
+    }
+  };
+  assert_eq!(code, Some(0), "download failed:\n{}", log.join("\n"));
+  if let Some(moved) = finalize_container(destination, &bin_dir()).await {
+    println!("LIVE remuxed mkv -> {}", moved.destination.path);
+  }
+
+  let file = std::fs::read_dir(out_dir)
+    .expect("out dir")
+    .filter_map(Result::ok)
+    .map(|e| e.path())
+    .filter(|p| {
+      p.extension().is_some_and(|ext| {
+        ["mp4", "mkv", "webm", "m4a", "mp3", "opus"].contains(&ext.to_str().unwrap_or(""))
+      })
+    })
+    .max_by_key(|p| std::fs::metadata(p).map(|m| m.len()).unwrap_or(0))
+    .unwrap_or_else(|| panic!("no output file:\n{}", log.join("\n")));
+  Downloaded {
+    file,
+    progress_events,
+    last_percent,
+  }
+}
+
+#[derive(Debug, Default)]
+struct Probe {
+  width: u64,
+  height: u64,
+  vcodec: Option<String>,
+  acodec: Option<String>,
+}
+
+fn probe(file: &Path) -> Probe {
+  let output = std::process::Command::new(exe("ffprobe"))
+    .args(["-v", "error", "-show_streams", "-of", "json"])
+    .arg(file)
+    .output()
+    .expect("ffprobe");
+  let json: Value = serde_json::from_slice(&output.stdout).expect("ffprobe json");
+  let mut out = Probe::default();
+  for stream in json["streams"].as_array().into_iter().flatten() {
+    let codec = stream["codec_name"].as_str().map(str::to_string);
+    match stream["codec_type"].as_str() {
+      Some("video") if stream["disposition"]["attached_pic"].as_i64() != Some(1) => {
+        out.width = stream["width"].as_u64().unwrap_or(0);
+        out.height = stream["height"].as_u64().unwrap_or(0);
+        out.vcodec = codec;
+      }
+      Some("audio") => out.acodec = codec,
+      _ => {}
+    }
+  }
+  out
+}
+
+/// Fetch → download → probe one URL; returns the probe for extra asserts.
+async fn check(
+  name: &str,
+  url: &str,
+  track_type: TrackType,
+  section_secs: Option<u32>,
+  min_height: u64,
+) -> (Fetched, Probe) {
+  wait_for_binaries().await;
+  let out_dir = live_dir().join("out").join(name);
+  let _ = std::fs::remove_dir_all(&out_dir);
+  std::fs::create_dir_all(&out_dir).unwrap();
+
+  let fetched = fetch(url, &out_dir).await;
+  assert!(fetched.media.title.is_some(), "{name}: no title");
+  let download_url = fetched.media.url.clone().unwrap_or_else(|| url.to_string());
+  let downloaded = download(&download_url, track_type.clone(), section_secs, &out_dir).await;
+  let probe = probe(&downloaded.file);
+  let size = std::fs::metadata(&downloaded.file)
+    .map(|m| m.len())
+    .unwrap_or(0);
+
+  println!(
+    "LIVE {name}: OK title={:?} thumb={} duration={:?} format={:?} file={} {}x{} v={:?} a={:?} size={}KB progress_events={} last={:.0}%",
+    fetched.media.title.as_deref().unwrap_or_default().chars().take(40).collect::<String>(),
+    fetched.media.thumbnail.is_some(),
+    fetched.media.duration,
+    fetched.chosen_format,
+    downloaded.file.file_name().unwrap().to_string_lossy(),
+    probe.width,
+    probe.height,
+    probe.vcodec,
+    probe.acodec,
+    size / 1024,
+    downloaded.progress_events,
+    downloaded.last_percent,
+  );
+
+  let _ = std::fs::remove_dir_all(&out_dir);
+
+  assert!(downloaded.progress_events > 0, "{name}: no progress events");
+  assert!(probe.acodec.is_some(), "{name}: no audio stream");
+  if matches!(track_type, TrackType::Audio) {
+    assert!(probe.vcodec.is_none(), "{name}: audio file has video");
+  } else {
+    assert!(probe.vcodec.is_some(), "{name}: no video stream");
+    assert!(
+      probe.width.max(probe.height) >= min_height,
+      "{name}: {}x{} below {min_height}",
+      probe.width,
+      probe.height
+    );
+  }
+  (fetched, probe)
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_00_install_binaries() {
+  let app = tauri::test::mock_app();
+  let manager = BinariesManager::with_bin_dir(app.handle(), bin_dir());
+  let plan = manager.check().await.expect("manifest check");
+  println!("LIVE binaries to install: {:?}", plan.tools);
+  let allow: Vec<String> = TOOLS.iter().map(|t| (*t).to_string()).collect();
+  manager.ensure(Some(&allow)).await.expect("install");
+  for tool in TOOLS {
+    assert!(exe(tool).is_file(), "{tool} missing after install");
+  }
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_youtube_uses_bundled_deno() {
+  wait_for_binaries().await;
+  let out_dir = live_dir().join("out").join("deno");
+  std::fs::create_dir_all(&out_dir).unwrap();
+  let output = build_info_runner(
+    runner(&out_dir),
+    "https://www.youtube.com/shorts/BGQWPY4IigY",
+    None,
+    None,
+  )
+  .with_args(["-v"])
+  .output()
+  .await
+  .unwrap();
+  let stderr = String::from_utf8_lossy(&output.stderr);
+  let line = stderr
+    .lines()
+    .find(|l| l.contains("JS runtimes"))
+    .unwrap_or_default()
+    .to_string();
+  println!("LIVE deno: {line}");
+  assert!(output.status.success());
+  assert!(line.contains("deno"), "deno not used: {line}");
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_youtube_4k() {
+  let (fetched, probe) = check(
+    "youtube_4k",
+    "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+    TrackType::Both,
+    Some(4),
+    3840,
+  )
+  .await;
+  assert!(fetched.chosen_format.is_some());
+  assert!(probe.height >= 2160);
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_youtube_short() {
+  check(
+    "youtube_short",
+    "https://www.youtube.com/shorts/BGQWPY4IigY",
+    TrackType::Both,
+    None,
+    1280,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_youtube_audio_only() {
+  let (_, probe) = check(
+    "youtube_audio",
+    "https://www.youtube.com/shorts/BGQWPY4IigY",
+    TrackType::Audio,
+    None,
+    0,
+  )
+  .await;
+  assert_eq!(probe.acodec.as_deref(), Some("aac"));
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_tiktok() {
+  let (fetched, _) = check(
+    "tiktok",
+    "https://www.tiktok.com/@hankgreen1/video/7047596209028074758",
+    TrackType::Both,
+    None,
+    1024,
+  )
+  .await;
+  let chosen = fetched.chosen_format.unwrap_or_default();
+  assert!(
+    !chosen.contains("download"),
+    "picked the watermarked format: {chosen}"
+  );
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_instagram_reel() {
+  check(
+    "instagram",
+    "https://www.instagram.com/reel/DgOj4LSicQX/",
+    TrackType::Both,
+    None,
+    1920,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_x() {
+  check(
+    "x",
+    "https://twitter.com/oshtru/status/1577855540407197696",
+    TrackType::Both,
+    None,
+    900,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_facebook() {
+  check(
+    "facebook",
+    "https://www.facebook.com/cnn/videos/10155529876156509/",
+    TrackType::Both,
+    None,
+    1080,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_linkedin() {
+  check(
+    "linkedin",
+    "https://www.linkedin.com/posts/the-mathworks_2_what-is-mathworks-cloud-center-activity-7151241570371948544-4Gu7",
+    TrackType::Both,
+    None,
+    360,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_snapchat_spotlight() {
+  let url = "https://www.snapchat.com/spotlight/W7_EDlXWTBiXAEEniNoMPwAAYenB4bXRtdnZlAaIWdLWBAaIWdFffAAAAAA";
+  let media = snapchat::resolve_media(url).await.expect("resolve");
+  assert!(
+    media.media_url.contains(".1034.IRZXSOY"),
+    "not the no-watermark variant: {}",
+    media.media_url
+  );
+  check("snapchat", url, TrackType::Both, None, 640).await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_snapchat_story() {
+  let page = snapchat::resolve("https://www.snapchat.com/@bluecollarpuggy")
+    .await
+    .expect("resolve story");
+  let snapchat::SnapPage::Story { items, .. } = page else {
+    panic!("expected a story");
+  };
+  println!("LIVE snapchat_story: {} videos", items.len());
+  check(
+    "snapchat_story",
+    &items[0].page_url,
+    TrackType::Both,
+    None,
+    480,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_pinterest() {
+  check(
+    "pinterest",
+    "https://www.pinterest.com/pin/1084663891475263837/",
+    TrackType::Both,
+    None,
+    1136,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_bluesky() {
+  check(
+    "bluesky",
+    "https://bsky.app/profile/bsky.app/post/3l3vgf77uco2g",
+    TrackType::Both,
+    None,
+    1080,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_vimeo() {
+  check(
+    "vimeo",
+    "https://vimeo.com/22439234",
+    TrackType::Both,
+    Some(5),
+    1080,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_twitch_clip() {
+  check(
+    "twitch",
+    "https://clips.twitch.tv/InquisitiveBreakableYogurtJebaited",
+    TrackType::Both,
+    None,
+    1080,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_soundcloud() {
+  check(
+    "soundcloud",
+    "https://soundcloud.com/ethmusic/lostin-powers-she-so-heavy",
+    TrackType::Audio,
+    Some(8),
+    0,
+  )
+  .await;
+}

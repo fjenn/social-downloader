@@ -1,16 +1,19 @@
 use crate::logging::LogStoreState;
 use crate::models::download::DownloadSection;
 use crate::models::{
-  MediaDiagnosticPayload, MediaFatalPayload, MediaProgressComplete, ProgressEvent,
+  MediaDestination, MediaDiagnosticPayload, MediaFatalPayload, MediaProgressComplete, ProgressEvent,
 };
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
+use crate::paths::PathsManager;
+use crate::runners::container_fix::remux_mkv_to_mp4_if_compatible;
 use crate::runners::url_rewrite::{needs_format_check, rewrite_for_ytdlp};
 use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
 use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::scheduling::group_state::subscribe_group;
 use crate::snapchat;
 use std::fmt;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
 
@@ -121,6 +124,8 @@ pub async fn run_ytdlp_download(
     partial_download_duration_secs,
   );
 
+  let bin_dir = app.state::<PathsManager>().bin_dir().clone();
+  let mut destination: Option<MediaDestination> = None;
   let (mut rx, child) = match runner.spawn() {
     Ok(result) => result,
     Err(err) => {
@@ -153,17 +158,20 @@ pub async fn run_ytdlp_download(
           YtdlpCommandEvent::Stdout(line) => {
             let line_str = String::from_utf8_lossy(&line);
             store_log_line(&line_str, &entry, log_state, &app);
-            parse_progress_line(&line_str, &mut progress_parser, &app);
+            parse_progress_line(&line_str, &mut progress_parser, &app, &mut destination);
             parse_error_line(&line_str, &error_parser, &app);
           }
           YtdlpCommandEvent::Stderr(line) => {
             let line_str = String::from_utf8_lossy(&line);
             store_log_line(&line_str, &entry, log_state, &app);
-            parse_progress_line(&line_str, &mut progress_parser, &app);
+            parse_progress_line(&line_str, &mut progress_parser, &app, &mut destination);
             parse_error_line(&line_str, &error_parser, &app);
           }
           YtdlpCommandEvent::Terminated(term) => {
             if term.code == Some(0) {
+              if let Some(moved) = finalize_container(destination.take(), &bin_dir).await {
+                app.emit("media_destination", moved).ok();
+              }
               let _ = app.emit(
                 "media_complete",
                 MediaProgressComplete {
@@ -213,6 +221,24 @@ pub async fn run_ytdlp_download(
   Err(YtdlpDownloadError::EventStreamEnded)
 }
 
+/// Moves an mkv result into mp4 when its streams allow it (see
+/// `container_fix`) and returns the updated destination to announce.
+pub async fn finalize_container(
+  destination: Option<MediaDestination>,
+  bin_dir: &Path,
+) -> Option<MediaDestination> {
+  let mut destination = destination?;
+  let path = PathBuf::from(&destination.destination.path);
+  let bin_dir = bin_dir.to_path_buf();
+  let moved =
+    tauri::async_runtime::spawn_blocking(move || remux_mkv_to_mp4_if_compatible(&path, &bin_dir))
+      .await
+      .ok()??;
+  destination.destination.path = moved.to_string_lossy().into_owned();
+  destination.destination.confidence = 100;
+  Some(destination)
+}
+
 fn emit_internal_fatal(
   app: &AppHandle,
   entry: &DownloadEntry,
@@ -242,12 +268,23 @@ fn store_log_line(
   store.append_line(app, &entry.group_id, line);
 }
 
-fn parse_progress_line(line: &str, progress_parser: &mut YtdlpProgressParser, app: &AppHandle) {
+fn parse_progress_line(
+  line: &str,
+  progress_parser: &mut YtdlpProgressParser,
+  app: &AppHandle,
+  best_destination: &mut Option<MediaDestination>,
+) {
   let progress_events = progress_parser.parse_line(line);
 
   for progress_event in progress_events {
     match progress_event {
       ProgressEvent::Destination(destination) => {
+        let better = best_destination
+          .as_ref()
+          .is_none_or(|best| destination.destination.confidence >= best.destination.confidence);
+        if better {
+          *best_destination = Some(destination.clone());
+        }
         app.emit("media_destination", destination).ok();
       }
       ProgressEvent::Progress(progress) => {

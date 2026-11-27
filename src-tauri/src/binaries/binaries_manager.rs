@@ -12,7 +12,7 @@ use fs_extra::dir::{move_dir, CopyOptions};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Error, Manager, Wry};
+use tauri::{AppHandle, Emitter, Error, Manager, Runtime, Wry};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
@@ -95,19 +95,23 @@ struct ToolComplete {
   tool: String,
 }
 
-pub struct BinariesManager {
-  app: AppHandle<Wry>,
+pub struct BinariesManager<R: Runtime = Wry> {
+  app: AppHandle<R>,
   client: reqwest::Client,
   bin_dir: PathBuf,
 }
 
-impl BinariesManager {
-  pub fn new(app: &AppHandle<Wry>) -> Self {
+impl<R: Runtime> BinariesManager<R> {
+  pub fn new(app: &AppHandle<R>) -> Self {
     let paths_manager = app.state::<PathsManager>();
+    Self::with_bin_dir(app, paths_manager.bin_dir().clone())
+  }
+
+  pub fn with_bin_dir(app: &AppHandle<R>, bin_dir: PathBuf) -> Self {
     Self {
       app: app.clone(),
       client: reqwest::Client::new(),
-      bin_dir: paths_manager.bin_dir().clone(),
+      bin_dir,
     }
   }
 

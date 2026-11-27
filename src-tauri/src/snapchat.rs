@@ -466,8 +466,10 @@ fn html_unescape(value: &str) -> String {
 /// The URL yt-dlp should download. The `#.mp4` fragment is never sent to the
 /// server; it only gives yt-dlp's generic extractor a safe file extension
 /// (Snapchat's own `.IRZXSOY` suffix is rejected as unsafe).
+/// The CDN query string (`?mo=…`) isn't needed and would hide the fragment
+/// from yt-dlp's extension check, so it's dropped.
 pub fn ytdlp_media_url(media: &SnapMedia) -> String {
-  let base = media.media_url.split('#').next().unwrap_or_default();
+  let base = media.media_url.split(['?', '#']).next().unwrap_or_default();
   format!("{base}#.mp4")
 }
 
@@ -650,7 +652,7 @@ mod tests {
   fn ytdlp_args_escape_title() {
     let media = SnapMedia {
       title: "A\\1 b\nc".into(),
-      ..bare_cdn_media("https://cf-st.sc-cdn.net/d/KEY.1034.IRZXSOY")
+      ..bare_cdn_media("https://cf-st.sc-cdn.net/d/KEY.1034.IRZXSOY?mo=Gl0%3D&uc=75")
     };
     assert_eq!(
       ytdlp_media_url(&media),

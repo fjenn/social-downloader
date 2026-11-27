@@ -1,6 +1,8 @@
 mod binaries;
 mod commands;
 mod i18n;
+#[cfg(test)]
+mod live_tests;
 mod logging;
 mod menu;
 mod models;
