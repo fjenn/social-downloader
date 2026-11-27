@@ -26,8 +26,8 @@
       </button>
     </div>
 
-    <div v-else class="flex gap-4 max-sm:flex-col">
-      <figure class="relative w-56 max-sm:w-full shrink-0 aspect-video rounded-xl overflow-hidden bg-base-200">
+    <div v-else class="flex gap-4">
+      <figure class="relative w-56 max-sm:w-40 self-start shrink-0 aspect-video rounded-xl overflow-hidden bg-base-200">
         <img
             v-if="group.thumbnail && !thumbFailed"
             :src="group.thumbnail"
@@ -41,13 +41,13 @@
         </span>
       </figure>
 
-      <div class="flex-1 min-w-0 flex flex-col gap-1 pr-8 max-sm:pr-0">
-        <p v-if="source" class="flex items-center gap-1.5 text-xs text-base-content/50">
+      <div class="flex-1 min-w-0 flex flex-col gap-1">
+        <p v-if="source" class="flex items-center gap-1.5 text-xs text-base-content/50 pr-8">
           <platform-icon v-if="platform" :platform="platform" class="w-3.5 h-3.5"/>
           {{ source }}
         </p>
-        <h2 class="font-semibold leading-snug line-clamp-2" :title="title">{{ title }}</h2>
-        <p v-if="subline" class="text-sm text-base-content/55 truncate">{{ subline }}</p>
+        <h2 class="font-semibold leading-snug line-clamp-2 break-words pr-8" :title="title">{{ title }}</h2>
+        <p v-if="subline" class="text-sm text-base-content/55 truncate pr-8">{{ subline }}</p>
 
         <div class="mt-auto pt-3 flex items-center justify-between gap-3 flex-wrap">
           <mode-toggle v-model="qualityStore.mode"/>

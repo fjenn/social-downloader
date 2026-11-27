@@ -49,7 +49,7 @@
         {{ t('home.paste') }}
       </button>
     </div>
-    <p class="h-6 mt-3 text-sm text-center" :class="hasError ? 'text-error' : 'text-base-content/50'" role="status">
+    <p class="h-5 mt-2.5 mb-3 leading-5 text-sm text-center" :class="hasError ? 'text-error' : 'text-base-content/50'" role="status">
       {{ message }}
     </p>
   </form>
