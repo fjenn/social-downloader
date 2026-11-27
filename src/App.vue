@@ -8,15 +8,10 @@ import TheToaster from './components/TheToaster.vue';
 import { useBinariesStore } from './stores/binaries';
 import { useRouter } from 'vue-router';
 import { useUpdaterStore } from './stores/updater';
-import { useStrongholdStore } from './stores/stronghold';
-import { useDragDrop } from './composables/useDragDrop.ts';
 
 const router = useRouter();
 const binariesStore = useBinariesStore();
 const updaterStore = useUpdaterStore();
-const strongholdStore = useStrongholdStore();
-
-useDragDrop();
 
 const checkTools = async () => {
   const toolsToEnsure = await binariesStore.check();
@@ -33,17 +28,6 @@ const checkUpdates = async () => {
   }
 };
 
-try {
-  void checkTools();
-} catch (e) {
-  console.error(e);
-}
-
-try {
-  void strongholdStore.loadStatus();
-} catch (e) {
-  console.error(e);
-}
-
+checkTools().catch(console.error);
 void checkUpdates();
 </script>

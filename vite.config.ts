@@ -1,6 +1,9 @@
 import { defineConfig, UserConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import tailwindcss from '@tailwindcss/vite';
+import { readFileSync } from 'node:fs';
+
+const appName = (JSON.parse(readFileSync(new URL('./src-tauri/tauri.conf.json', import.meta.url), 'utf8')) as { productName: string }).productName;
 
 const host = process.env.TAURI_DEV_HOST;
 
@@ -11,6 +14,10 @@ export default defineConfig((): UserConfig => ({
   plugins: [
     vue(),
     tailwindcss(),
+    {
+      name: 'brand-title',
+      transformIndexHtml: (html: string) => html.replace('%APP_NAME%', appName),
+    },
   ],
   define: {
     __DEV__: isDev,

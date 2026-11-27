@@ -1,10 +1,10 @@
 <template>
-  <div class="toast toast-start toast-bottom bottom-32 fixed z-50">
+  <div class="toast toast-center toast-bottom bottom-4 fixed z-50">
     <TransitionGroup name="toast-fade" tag="div">
       <div
           v-for="toast in toasts"
           :key="toast.id"
-          class="alert cursor-pointer mb-2"
+          class="alert cursor-pointer mb-2 rounded-full border-0 py-2.5 px-5 text-sm bg-base-content text-base-100"
           :class="styleClass(toast.style)"
           @click="removeToast(toast.id)"
       >
@@ -22,11 +22,8 @@ const { toasts, removeToast } = useToastStore();
 
 const styleClass = (style: ToastStyle) => {
   return {
-    'alert-success': style === 'success',
-    'alert-info': style === 'info',
-    'alert-error': style === 'error',
-    'alert-warning': style === 'warning',
-    '': style === 'subtle',
+    'bg-error! text-error-content!': style === 'error',
+    'bg-warning! text-warning-content!': style === 'warning',
   };
 };
 </script>

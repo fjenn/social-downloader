@@ -27,10 +27,10 @@ fn setup_macos(handle: &AppHandle) {
 
   let app_submenu = SubmenuBuilder::new(handle, "App")
     .about(Some(AboutMetadata {
-      name: Some("Open Video Downloader".into()),
-      copyright: Some("© Jelle Glebbeek and contributors".into()),
+      name: Some(handle.package_info().name.clone()),
+      copyright: Some("Based on Open Video Downloader © Jelle Glebbeek and contributors".into()),
       license: Some("GNU Affero General Public License v3.0".into()),
-      website: Some("https://jely2002.github.io/youtube-dl-gui/".into()),
+      website: Some("https://opena.tech".into()),
       ..Default::default()
     }))
     .separator()
