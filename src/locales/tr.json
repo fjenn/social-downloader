@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Gerekli araçlar indiriliyor…",
-      "failed": "Bazı gerekli araçların indirilimesi başarısız oldu.",
-      "installed": "Gerekli araçlar indirildi."
-    },
-    "subtitle": {
-      "installing": "Her şeyi hazır hale getiriyoruz.",
-      "failed": "Bu uygulama beklendiği gibi çalışmayabilir, lütfen bunu bildirin.",
-      "installed": "İndirmeye hazır!"
-    }
-  },
   "updater": {
     "available": "Güncelleme mevcut!",
     "install": {

@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Vereiste tools installeren…",
-      "failed": "Sommige vereiste tools konden niet worden geïnstalleerd.",
-      "installed": "Vereiste tools geïnstalleerd."
-    },
-    "subtitle": {
-      "installing": "We maken alles gereed.",
-      "failed": "De app werkt mogelijk niet zoals verwacht, meld dit alsjeblieft.",
-      "installed": "Klaar om te downloaden!"
-    }
-  },
   "updater": {
     "available": "Update beschikbaar!",
     "install": {

@@ -1,77 +1,105 @@
 <template>
-  <base-sub-nav :backButton="false" class="bg-base-300">
-    <template v-slot:default>
-      <base-button :disabled="isInstalling" :class="{ 'btn-primary': !installPartialFail, 'btn-subtle': installPartialFail }" to="/">
-        <template v-if="isInstalling">
-          {{ t('common.pleaseWait') }}
-        </template>
-        <template v-else-if="!installPartialFail">
-          {{ t('common.parenthesis', { content: waitTime }) }} {{ t('common.continue') }} <arrow-right-icon class="w-4 h-4"/>
-        </template>
-        <template v-else>
-          {{ t('common.continue') }} <arrow-right-icon class="w-4 h-4"/>
-        </template>
-      </base-button>
-    </template>
-    <template v-slot:title>
-      <div>
-        <h1 v-if="isInstalling" class="text-lg font-semibold self-center">{{ t('install.title.installing') }}</h1>
-        <h1 v-else-if="installPartialFail" class="text-lg font-semibold self-center">{{ t('install.title.failed') }}</h1>
-        <h1 v-else class="text-lg font-semibold self-center">{{ t('install.title.installed') }}</h1>
-        <p v-if="isInstalling">{{ t('install.subtitle.installing') }}</p>
-        <p v-else-if="installPartialFail">{{ t('install.subtitle.failed') }}</p>
-        <p v-else>{{ t('install.subtitle.installed') }}</p>
+  <div class="min-h-full flex flex-col items-center justify-center px-6 pb-[8vh]" data-tauri-drag-region>
+    <app-mark class="w-12 h-12 mb-8"/>
+    <h1 class="text-[28px] leading-tight font-semibold tracking-[-0.03em] text-center">
+      {{ failed ? t('install.failed') : t('install.title') }}
+    </h1>
+    <p class="mt-2 text-[15px] text-base-content/55 text-center max-w-xs">
+      {{ failed ? t('install.failedHint') : t('install.subtitle') }}
+    </p>
+
+    <div v-if="!failed" class="mt-10 w-full max-w-[280px]">
+      <div
+          class="h-1 w-full rounded-full bg-base-content/10 overflow-hidden"
+          role="progressbar"
+          :aria-valuemin="0"
+          :aria-valuemax="100"
+          :aria-valuenow="percent"
+      >
+        <div
+            class="h-full rounded-full bg-base-content transition-[width] duration-300 ease-out"
+            :style="{ width: `${Math.max(percent, 2)}%` }"
+        />
       </div>
-    </template>
-  </base-sub-nav>
-  <div class="flex flex-col gap-4 p-6">
-    <tool-card v-for="[name, tool] in Object.entries(tools)" :key="name" :tool="tool" :name="name"/>
+      <p class="mt-3 text-xs tabular-nums text-base-content/45 text-center">
+        {{ percent >= 100 ? t('install.ready') : t('common.percentage', { percent }) }}
+      </p>
+    </div>
+
+    <div v-else class="mt-8 flex flex-col items-center gap-3">
+      <button
+          type="button"
+          class="h-10 px-6 rounded-full text-sm font-medium bg-base-content text-base-100 hover:bg-base-content/85 transition-colors"
+          @click="install"
+      >
+        {{ t('install.retry') }}
+      </button>
+      <button
+          type="button"
+          class="h-8 px-4 rounded-full text-sm text-base-content/50 hover:text-base-content transition-colors"
+          @click="router.push('/')"
+      >
+        {{ t('install.skip') }}
+      </button>
+      <p v-if="errorText" class="mt-2 max-w-sm text-xs text-base-content/40 text-center break-words">{{ errorText }}</p>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useBinariesStore } from '../../stores/binaries';
-import { ArrowRightIcon } from '@heroicons/vue/24/solid';
 import { computed, onMounted, ref } from 'vue';
-import BaseSubNav from '../../components/base/BaseSubNav.vue';
-import BaseButton from '../../components/base/BaseButton.vue';
 import { useRouter } from 'vue-router';
-import ToolCard from '../../components/tool-card/ToolCard.vue';
 import { useI18n } from 'vue-i18n';
+import AppMark from '../../components/AppMark.vue';
+import { useBinariesStore } from '../../stores/binaries';
 
 const { t } = useI18n();
 const binariesStore = useBinariesStore();
 const router = useRouter();
 
-const tools = computed(() => binariesStore.tools);
-const isInstalling = ref(true);
-const waitTime = ref(5);
-const installPartialFail = ref(false);
+const failed = ref(false);
+const thrown = ref('');
 
-onMounted(async () => {
-  await ensureBinaries();
+// One combined bar: bytes received over bytes expected across all tools.
+// Tools that haven't reported a size yet count as 0% so the bar never jumps back.
+const percent = computed(() => {
+  const tools = Object.values(binariesStore.tools);
+  if (tools.length === 0) return 0;
+  const sum = tools.reduce((acc, tool) => acc + (tool.error ? 0 : tool.percent), 0);
+  return Math.min(100, Math.round(sum / tools.length));
 });
 
-const ensureBinaries = async () => {
+const toolErrors = computed(() => Object.entries(binariesStore.tools)
+  .filter(([, tool]) => tool.error)
+  .map(([name]) => name));
+
+const errorText = computed(() => toolErrors.value.length > 0
+  ? t('install.failedTools', { tools: toolErrors.value.join(', ') })
+  : thrown.value);
+
+async function install() {
+  failed.value = false;
+  thrown.value = '';
+  for (const tool of Object.values(binariesStore.tools)) {
+    tool.error = undefined;
+  }
   try {
     await binariesStore.ensure();
-    isInstalling.value = false;
-    startCountdown();
   } catch (e) {
-    installPartialFail.value = true;
+    thrown.value = String(e);
+    failed.value = true;
     console.error(e);
-  } finally {
-    isInstalling.value = false;
+    return;
   }
-};
+  if (toolErrors.value.length > 0) {
+    failed.value = true;
+    return;
+  }
+  for (const tool of Object.values(binariesStore.tools)) {
+    tool.percent = 100;
+  }
+  setTimeout(() => void router.push('/'), 600);
+}
 
-const startCountdown = () => {
-  const ref = setInterval(() => {
-    waitTime.value = waitTime.value - 1;
-  }, 1000);
-  setTimeout(() => {
-    clearInterval(ref);
-    void router.push('/');
-  }, 5000);
-};
+onMounted(install);
 </script>

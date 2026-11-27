@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Instalando as ferramentas necessárias…",
-      "failed": "Falha ao instalar algumas ferramentas necessárias.",
-      "installed": "Ferramentas necessárias instaladas."
-    },
-    "subtitle": {
-      "installing": "Estamos preparando tudo.",
-      "failed": "O aplicativo pode não funcionar como esperado. Por favor, informe-nos sobre isso.",
-      "installed": "Pronto para baixar!"
-    }
-  },
   "updater": {
     "available": "Atualização disponível!",
     "install": {

@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Installerer nødvendige verktøy…",
-      "failed": "Kunne ikke installere noen nødvendige verktøy.",
-      "installed": "Nødvendige verktøy installert."
-    },
-    "subtitle": {
-      "installing": "Vi gjør alt klart.",
-      "failed": "Appen kan fungere uventet, vennligst rapporter dette.",
-      "installed": "Klar til å laste ned!"
-    }
-  },
   "updater": {
     "available": "Oppdatering tilgjengelig!",
     "install": {

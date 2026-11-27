@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "正在安裝必要工具…",
-      "failed": "部分必要工具安裝失敗。",
-      "installed": "必要工具已安裝。"
-    },
-    "subtitle": {
-      "installing": "請稍候片刻。",
-      "failed": "應用程式可能無法正常運作，請回報此問題。",
-      "installed": "準備就緒！"
-    }
-  },
   "updater": {
     "available": "有可用更新！",
     "install": {

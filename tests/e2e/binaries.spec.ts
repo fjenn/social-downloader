@@ -17,20 +17,11 @@ test.describe('when it has missing binaries', () => {
 
     await page.goto('/');
 
-    await expect(page.getByText('We\'re getting everything ready.')).toBeVisible();
+    await expect(page.getByText('Getting ready')).toBeVisible();
     await page.clock.runFor(1000);
 
-    await expect(page.getByText('1.2.3')).toBeVisible();
     await expect(page.getByText('50%')).toBeVisible();
-    await expect(page.getByText('Please wait')).toHaveAttribute('disabled', 'true');
-    await page.clock.runFor(1000);
-
-    await expect(page.getByText('100%')).not.toBeVisible();
-    await page.clock.runFor(1000);
-
-    const continueButton = page.getByText('Continue');
-    await expect(continueButton).not.toHaveAttribute('disabled');
-    await continueButton.click();
+    await page.clock.runFor(3000);
     await page.clock.resume();
 
     await expect(page).toHaveURL('/');

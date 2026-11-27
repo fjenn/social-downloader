@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Erforderliche Tools werden installiert…",
-      "failed": "Einige erforderliche Tools konnten nicht installiert werden.",
-      "installed": "Erforderliche Tools installiert."
-    },
-    "subtitle": {
-      "installing": "Wir bereiten alles vor.",
-      "failed": "Die App funktioniert möglicherweise nicht wie erwartet. Bitte melde dies.",
-      "installed": "Bereit zum Download!"
-    }
-  },
   "updater": {
     "available": "Update verfügbar!",
     "install": {

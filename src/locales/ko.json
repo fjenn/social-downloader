@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "필수 도구 설치 중…",
-      "failed": "일부 필수 도구를 설치하지 못했습니다.",
-      "installed": "필수 도구를 설치했습니다."
-    },
-    "subtitle": {
-      "installing": "준비 중입니다.",
-      "failed": "앱이 예상대로 동작하지 않을 수 있습니다. 이 문제를 신고해 주세요.",
-      "installed": "다운로드할 준비가 되었습니다!"
-    }
-  },
   "updater": {
     "available": "업데이트가 있습니다!",
     "install": {

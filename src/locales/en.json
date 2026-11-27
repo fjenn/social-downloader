@@ -90,16 +90,14 @@
     }
   },
   "install": {
-    "title": {
-      "installing": "Installing required tools…",
-      "failed": "Failed to install some required tools.",
-      "installed": "Installed required tools."
-    },
-    "subtitle": {
-      "installing": "We're getting everything ready.",
-      "failed": "The app may not work as expected, please report this.",
-      "installed": "Ready to download!"
-    }
+    "title": "Getting ready",
+    "subtitle": "Setting up the download tools. This only happens once.",
+    "ready": "Ready",
+    "failed": "Setup didn't finish",
+    "failedHint": "Check your connection and try again.",
+    "failedTools": "Couldn't install: {tools}",
+    "retry": "Try again",
+    "skip": "Continue anyway"
   },
   "updater": {
     "available": "Update available!",

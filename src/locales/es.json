@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Instalando herramientas requeridas…",
-      "failed": "Error al instalar algunas herramientas requeridas.",
-      "installed": "Se instalaron las herramientas requeridas."
-    },
-    "subtitle": {
-      "installing": "Preparando todo para comenzar…",
-      "failed": "Es posible que la app no funcione correctamente. Por favor, reporta este problema.",
-      "installed": "¡Listo para descargar!"
-    }
-  },
   "updater": {
     "available": "¡Actualización disponible!",
     "install": {

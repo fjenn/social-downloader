@@ -28,26 +28,34 @@ export const useBinariesStore = defineStore('binaries', () => {
     await invoke<void>('binaries_ensure', { tools: toEnsure ?? Object.keys(tools.value) });
   }
 
+  // The backend may start installing (startup sync) before `check` returns,
+  // so events can name tools the store hasn't seen yet.
+  function toolFor(name: string): BinaryProgress {
+    tools.value[name] ??= { total: 0, percent: 0, received: 0 };
+    return tools.value[name];
+  }
+
   function processBinaryDownloadStart(payload: BinaryDownloadStartPayload) {
-    const tool = tools.value[payload.tool];
+    const tool = toolFor(payload.tool);
     tool.version = payload.version;
+    tool.error = undefined;
   }
 
   function processBinaryDownloadProgress(payload: BinaryDownloadProgressPayload) {
-    const tool = tools.value[payload.tool];
+    const tool = toolFor(payload.tool);
     tool.total = payload.total;
     tool.received = payload.received;
-    tool.percent = Math.round(tool.received / tool.total * 100);
+    tool.percent = payload.total > 0 ? Math.min(100, Math.round(payload.received / payload.total * 100)) : 0;
   }
 
   function processBinaryDownloadComplete(payload: BinaryDownloadCompletePayload) {
-    const tool = tools.value[payload.tool];
+    const tool = toolFor(payload.tool);
     tool.received = tool.total;
     tool.percent = 100;
   }
 
   function processBinaryDownloadError(payload: BinaryDownloadErrorPayload) {
-    const tool = tools.value[payload.tool];
+    const tool = toolFor(payload.tool);
     tool.error = `[${payload.stage}] ${payload.error}`;
   }
 

@@ -89,18 +89,6 @@
       }
     }
   },
-  "install": {
-    "title": {
-      "installing": "Installazione strumenti richiesti…",
-      "failed": "Impossibile installare alcuni strumenti richiesti.",
-      "installed": "Installazione strumenti richiesti completata."
-    },
-    "subtitle": {
-      "installing": "Preparazione…",
-      "failed": "L'app potrebbe non funzionare come previsto, segnalalo.",
-      "installed": "Pronto per il download!"
-    }
-  },
   "updater": {
     "available": "Disponibile aggiornamento!",
     "install": {
