@@ -4,6 +4,7 @@ use crate::models::TrackType;
 use crate::paths::PathsManager;
 use crate::runners::override_resolver::resolve_with_patch;
 use crate::runners::template_context::TemplateContext;
+use crate::runners::url_rewrite::rewrite_for_ytdlp;
 use crate::runners::ytdlp_args::{
   build_format_args, build_input_filter_args, build_location_args, build_output_args,
 };
@@ -277,8 +278,9 @@ impl YtdlpRunner {
     self
   }
 
+  /// Appends the URL, rewritten where a site needs it (see `url_rewrite`).
   pub fn with_url(mut self, url: &str) -> Self {
-    self.args.push(url.into());
+    self.args.push(rewrite_for_ytdlp(url));
     self
   }
 

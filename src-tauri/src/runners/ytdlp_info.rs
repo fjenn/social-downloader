@@ -4,6 +4,7 @@ use crate::models::{MediaDiagnosticPayload, MediaFatalPayload, ParsedMedia, Trac
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_info::parse_ytdlp_info;
 use crate::runners::ytdlp_runner::YtdlpRunner;
+use crate::snapchat;
 use std::borrow::Cow;
 use std::fmt;
 use tauri::{AppHandle, Emitter, Manager};
@@ -29,17 +30,14 @@ impl fmt::Display for YtdlpInfoFetchError {
 
 impl std::error::Error for YtdlpInfoFetchError {}
 
-pub async fn run_ytdlp_info_fetch(
-  app: &AppHandle,
-  id: String,
-  group_id: String,
+/// The yt-dlp invocation used to fetch metadata for a URL.
+pub fn build_info_runner(
+  runner: YtdlpRunner,
   url: &str,
   format: Option<FormatOptions>,
-  overrides: Option<DownloadOverrides>,
-) -> Result<Option<ParsedMedia>, YtdlpInfoFetchError> {
-  static RULES_JSON: &str = include_str!("../diagnostic_rules.json");
-
-  let runner = YtdlpRunner::new(app)
+  overrides: Option<&DownloadOverrides>,
+) -> YtdlpRunner {
+  runner
     .with_format_args(
       &format.unwrap_or(FormatOptions {
         track_type: TrackType::Both,
@@ -53,11 +51,37 @@ pub async fn run_ytdlp_info_fetch(
       }),
       None,
     )
-    .with_input_args(overrides.as_ref())
-    .with_input_filter_args(overrides.as_ref())
-    .with_network_args(overrides.as_ref())
+    .with_input_args(overrides)
+    .with_input_filter_args(overrides)
+    .with_network_args(overrides)
     .with_args(["-J", "--flat-playlist"])
-    .with_url(url);
+    .with_url(url)
+}
+
+pub async fn run_ytdlp_info_fetch(
+  app: &AppHandle,
+  id: String,
+  group_id: String,
+  url: &str,
+  format: Option<FormatOptions>,
+  overrides: Option<DownloadOverrides>,
+) -> Result<Option<ParsedMedia>, YtdlpInfoFetchError> {
+  static RULES_JSON: &str = include_str!("../diagnostic_rules.json");
+
+  if snapchat::is_snapchat_url(url) {
+    return match snapchat::fetch_parsed(url, id.clone()).await {
+      Ok(media) => Ok(Some(media)),
+      Err(message) => {
+        let _ = app.emit(
+          "media_fatal",
+          MediaFatalPayload::with_exit(group_id, id, 1, message.clone()),
+        );
+        Err(YtdlpInfoFetchError::RunnerFailed(message))
+      }
+    };
+  }
+
+  let runner = build_info_runner(YtdlpRunner::new(app), url, format, overrides.as_ref());
 
   let matcher = match DiagnosticMatcher::from_json(RULES_JSON) {
     Ok(m) => m,

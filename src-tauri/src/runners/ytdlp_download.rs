@@ -5,9 +5,11 @@ use crate::models::{
 };
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
+use crate::runners::url_rewrite::{needs_format_check, rewrite_for_ytdlp};
 use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
 use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::scheduling::group_state::subscribe_group;
+use crate::snapchat;
 use std::fmt;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
@@ -37,38 +39,57 @@ impl fmt::Display for YtdlpDownloadError {
 
 impl std::error::Error for YtdlpDownloadError {}
 
+/// The yt-dlp invocation used to download one entry. Snapchat entries are
+/// resolved to their direct (no-watermark) media first.
+pub async fn build_download_runner(
+  runner: YtdlpRunner,
+  entry: &DownloadEntry,
+) -> Result<YtdlpRunner, String> {
+  let overrides = entry.overrides.as_ref();
+  let mut runner = runner
+    .with_progress_args()
+    .with_network_args(overrides)
+    .with_subtitle_args(overrides, entry.subtitle_inventory.as_ref())
+    .with_sponsorblock_args(overrides)
+    .with_format_args(&entry.format, overrides)
+    .with_input_filter_args(overrides)
+    .with_input_args(overrides);
+  let output_args = runner
+    .output_args(&entry.format, overrides)
+    .map_err(|err| format!("Invalid download configuration: {err}"))?;
+  runner = runner.with_args(output_args).with_location_args(
+    &entry.format.track_type,
+    &entry.template_context,
+    overrides,
+  );
+
+  if snapchat::is_snapchat_url(&entry.url) {
+    let media = snapchat::resolve_media(&entry.url).await?;
+    return Ok(
+      runner
+        .with_args(snapchat::ytdlp_metadata_args(&media))
+        .with_url(&snapchat::ytdlp_media_url(&media)),
+    );
+  }
+
+  let url = rewrite_for_ytdlp(&entry.url);
+  if needs_format_check(&url) {
+    runner = runner.with_args(["--check-formats"]);
+  }
+  Ok(runner.with_url(&url))
+}
+
 pub async fn run_ytdlp_download(
   app: AppHandle,
   entry: DownloadEntry,
 ) -> Result<(), YtdlpDownloadError> {
-  let runner = YtdlpRunner::new(&app)
-    .with_progress_args()
-    .with_network_args(entry.overrides.as_ref())
-    .with_subtitle_args(entry.overrides.as_ref(), entry.subtitle_inventory.as_ref())
-    .with_sponsorblock_args(entry.overrides.as_ref())
-    .with_format_args(&entry.format, entry.overrides.as_ref())
-    .with_input_filter_args(entry.overrides.as_ref())
-    .with_input_args(entry.overrides.as_ref());
-  let output_args = match runner.output_args(&entry.format, entry.overrides.as_ref()) {
-    Ok(args) => args,
+  let runner = match build_download_runner(YtdlpRunner::new(&app), &entry).await {
+    Ok(runner) => runner,
     Err(err) => {
-      emit_internal_fatal(
-        &app,
-        &entry,
-        format!("Invalid download configuration: {err}"),
-        Some(err.clone()),
-      );
+      emit_internal_fatal(&app, &entry, err.clone(), Some(err.clone()));
       return Err(YtdlpDownloadError::InvalidArguments(err));
     }
   };
-  let runner = runner
-    .with_args(output_args)
-    .with_location_args(
-      &entry.format.track_type,
-      &entry.template_context,
-      entry.overrides.as_ref(),
-    )
-    .with_url(&entry.url);
 
   static RULES_JSON: &str = include_str!("../diagnostic_rules.json");
   let matcher = match DiagnosticMatcher::from_json(RULES_JSON) {
