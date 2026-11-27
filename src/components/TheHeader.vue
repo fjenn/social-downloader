@@ -1,5 +1,5 @@
 <template>
-  <header class="relative z-20 h-14 shrink-0 flex items-center justify-between px-4" data-tauri-drag-region>
+  <header class="relative z-20 h-14 shrink-0 flex items-center justify-between px-4" :class="{ 'pl-[84px]': isMac }" data-tauri-drag-region>
     <router-link :to="{ name: 'home' }" class="flex items-center gap-2 font-semibold tracking-[-0.02em] text-[15px] px-2" :aria-label="BRAND.name">
       <app-mark class="w-5 h-5"/>
       {{ BRAND.name }}
@@ -32,4 +32,6 @@ import { BRAND } from '../brand';
 
 const { t } = useI18n();
 const route = useRoute();
+// macOS draws the traffic lights inside the header (overlay title bar).
+const isMac = navigator.userAgent.includes('Mac');
 </script>

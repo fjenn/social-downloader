@@ -4,7 +4,7 @@
     <h1 class="text-[28px] leading-tight font-semibold tracking-[-0.03em] text-center">
       {{ failed ? t('install.failed') : t('install.title') }}
     </h1>
-    <p class="mt-2 text-[15px] text-base-content/55 text-center max-w-xs">
+    <p class="mt-2 text-[15px] text-base-content/55 text-center text-balance max-w-xs">
       {{ failed ? t('install.failedHint') : t('install.subtitle') }}
     </p>
 
