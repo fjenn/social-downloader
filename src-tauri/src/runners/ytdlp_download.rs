@@ -12,6 +12,8 @@ use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::scheduling::group_state::subscribe_group;
 use crate::snapchat;
 use std::fmt;
+use std::path::PathBuf;
+use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
 
@@ -225,6 +227,7 @@ async fn run_attempt(
   let mut cancel_rx = subscribe_group(&entry.group_id);
   let mut log: Vec<String> = Vec::new();
   let mut diagnostics: Vec<MediaDiagnosticPayload> = Vec::new();
+  let mut written = WrittenFiles::default();
 
   loop {
     tokio::select! {
@@ -236,12 +239,14 @@ async fn run_attempt(
         if is_cancelled_now(&cancel_rx) {
           tracing::info!("Cancelled processing for group_id {}", entry.group_id);
           let _ = child.kill_tree();
+          written.remove_leftovers().await;
           return Attempt::Done(Ok(()));
         }
 
         match event {
           YtdlpCommandEvent::Stdout(line) | YtdlpCommandEvent::Stderr(line) => {
             let line_str = String::from_utf8_lossy(&line).into_owned();
+            written.observe(&line_str);
             store_log_line(&line_str, entry, app.state::<LogStoreState>(), app);
             parse_progress_line(&line_str, &mut progress_parser, app);
             if let Some(event) = error_parser.parse_line(&line_str) {
@@ -282,6 +287,7 @@ async fn run_attempt(
         if is_cancelled_now(&cancel_rx) {
           tracing::info!("Cancelled processing for group_id {}", entry.group_id);
           let _ = child.kill_tree();
+          written.remove_leftovers().await;
           return Attempt::Done(Ok(()));
         }
       }
@@ -295,6 +301,57 @@ async fn run_attempt(
     None,
   );
   Attempt::Done(Err(YtdlpDownloadError::EventStreamEnded))
+}
+
+/// Files a yt-dlp run has started writing (streams, fragments, thumbnail),
+/// so a cancelled download doesn't leave `.part`/`.ytdl` junk behind.
+#[derive(Default)]
+struct WrittenFiles(Vec<PathBuf>);
+
+impl WrittenFiles {
+  fn observe(&mut self, line: &str) {
+    let line = line.trim_end();
+    let path = if let Some(rest) = line.strip_prefix("[download] Destination: ") {
+      Some(rest)
+    } else if line.starts_with("[info] Writing video thumbnail") {
+      line.split_once(" to: ").map(|(_, path)| path)
+    } else if let Some(rest) = line.strip_prefix("[Merger] Merging formats into \"") {
+      rest.strip_suffix('"')
+    } else {
+      None
+    };
+    if let Some(path) = path.filter(|path| !path.is_empty()) {
+      self.0.push(PathBuf::from(path));
+    }
+  }
+
+  /// Deletes every tracked file plus its siblings that extend its name
+  /// (`x.mp4.part`, `x.mp4.part-Frag3.part`, `x.mp4.ytdl`).
+  async fn remove_leftovers(&self) {
+    if self.0.is_empty() {
+      return;
+    }
+    // Let the killed process tree release its handles first.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    for path in &self.0 {
+      let (Some(dir), Some(name)) = (path.parent(), path.file_name().and_then(|n| n.to_str()))
+      else {
+        continue;
+      };
+      let Ok(mut entries) = tokio::fs::read_dir(dir).await else {
+        continue;
+      };
+      while let Ok(Some(item)) = entries.next_entry().await {
+        if item
+          .file_name()
+          .to_str()
+          .is_some_and(|n| n.starts_with(name))
+        {
+          let _ = tokio::fs::remove_file(item.path()).await;
+        }
+      }
+    }
+  }
 }
 
 fn emit_internal_fatal(
@@ -369,4 +426,53 @@ fn parse_clock_secs(value: &str) -> Option<f64> {
   }
 
   Some(total)
+}
+
+#[cfg(test)]
+mod written_files_tests {
+  use super::WrittenFiles;
+  use std::path::PathBuf;
+
+  #[test]
+  fn tracks_destinations_thumbnails_and_merges() {
+    let mut files = WrittenFiles::default();
+    files.observe("[download] Destination: /dl/A [x].f628.mp4\n");
+    files.observe("[info] Writing video thumbnail 41 to: /dl/A [x].webp");
+    files.observe("[Merger] Merging formats into \"/dl/A [x].mp4\"");
+    files.observe("[download]  12.0% of 10MiB");
+    assert_eq!(
+      files.0,
+      vec![
+        PathBuf::from("/dl/A [x].f628.mp4"),
+        PathBuf::from("/dl/A [x].webp"),
+        PathBuf::from("/dl/A [x].mp4"),
+      ]
+    );
+  }
+
+  #[tokio::test]
+  async fn removes_partial_files_only() {
+    let dir = std::env::temp_dir().join(format!("snag-leftovers-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    for name in [
+      "v.f1.mp4.part",
+      "v.f1.mp4.part-Frag2.part",
+      "v.f1.mp4.ytdl",
+      "keep.mp4",
+    ] {
+      std::fs::write(dir.join(name), b"x").unwrap();
+    }
+    let mut files = WrittenFiles::default();
+    files.observe(&format!(
+      "[download] Destination: {}",
+      dir.join("v.f1.mp4").display()
+    ));
+    files.remove_leftovers().await;
+    let left: Vec<_> = std::fs::read_dir(&dir)
+      .unwrap()
+      .map(|e| e.unwrap().file_name())
+      .collect();
+    assert_eq!(left, vec![std::ffi::OsString::from("keep.mp4")]);
+    std::fs::remove_dir_all(&dir).unwrap();
+  }
 }
