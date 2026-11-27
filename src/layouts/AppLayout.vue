@@ -14,6 +14,5 @@ import TheUpdater from '../components/TheUpdater.vue';
   @apply flex;
   @apply h-screen;
   @apply flex-col;
-  @apply bg-base-200;
 }
 </style>

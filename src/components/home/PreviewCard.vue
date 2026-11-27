@@ -20,7 +20,7 @@
 
     <div v-else-if="isError" class="flex flex-col items-center text-center gap-3 py-6 px-10">
       <p class="font-medium">{{ t('home.errors.fetchFailed') }}</p>
-      <p class="text-sm text-base-content/50 max-w-md line-clamp-2" :title="errorDetail">{{ errorMessage }}</p>
+      <p v-if="errorReason" class="text-sm text-base-content/50 max-w-md line-clamp-2" :title="errorDetail">{{ errorReason }}</p>
       <button type="button" class="btn btn-primary rounded-full px-6 h-10 min-h-0 border-0" @click="emit('retry')">
         {{ t('preview.tryAgain') }}
       </button>
@@ -83,7 +83,7 @@ const { t } = useI18n();
 const qualityStore = useQualityStore();
 const thumbFailed = ref(false);
 
-const { platform, title, duration, source, errorMessage, errorDetail } = useGroupInfo(() => props.group);
+const { platform, title, duration, source, errorReason, errorDetail } = useGroupInfo(() => props.group);
 
 const isError = computed(() => props.state === MediaState.error);
 const isLoading = computed(() => !isError.value && props.state !== MediaState.configure);

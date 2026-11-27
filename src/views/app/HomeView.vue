@@ -100,6 +100,7 @@ async function onSubmit(url: string) {
     await homeStore.submit(url);
   } catch (e) {
     console.error(e);
+    homeStore.clearPreview();
     toastStore.showToast(t('home.errors.fetchFailed'), { style: 'error' });
   } finally {
     submitting.value = false;

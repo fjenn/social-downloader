@@ -23,14 +23,16 @@ export function useGroupInfo(group: MaybeRefOrGetter<Group>) {
   const duration = computed(() => formatClock(toValue(group).duration));
   const source = computed(() => platform.value?.name ?? toValue(group).extractor ?? '');
 
-  const errorMessage = computed(() => {
+  /** Specific reason when the engine recognised the error, otherwise empty. */
+  const errorReason = computed(() => {
     const id = toValue(group).id;
     const code = diagnosticsStore.findLastDiagnosticByGroupId(id)?.code;
-    if (code && code !== 'unknown' && te(`errors.runner.${code}.shortMessage`)) {
-      return t(`errors.runner.${code}.shortMessage`);
-    }
-    return t('downloads.failed');
+    return code && code !== 'unknown' && te(`errors.runner.${code}.shortMessage`)
+      ? t(`errors.runner.${code}.shortMessage`)
+      : '';
   });
+
+  const errorMessage = computed(() => errorReason.value || t('downloads.failed'));
 
   const errorDetail = computed(() => {
     const id = toValue(group).id;
@@ -39,5 +41,5 @@ export function useGroupInfo(group: MaybeRefOrGetter<Group>) {
       ?? '';
   });
 
-  return { platform, title, duration, source, errorMessage, errorDetail };
+  return { platform, title, duration, source, errorReason, errorMessage, errorDetail };
 }
