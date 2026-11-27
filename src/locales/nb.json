@@ -44,6 +44,7 @@
     "ready": "Klar",
     "preparing": "Starter…",
     "finishing": "Fullfører…",
+    "converting": "Konverterer… {percent}%",
     "ofTotal": "{done} av {total}",
     "done": "Ferdig",
     "paused": "Satt på pause",
@@ -68,6 +69,7 @@
     },
     "quality": "Maks kvalitet",
     "best": "Best",
+    "applePlayback": "Konverter for Apple-avspillere",
     "language": "Språk",
     "system": "System",
     "saveError": "Kunne ikke lagre innstillingen."
@@ -88,6 +90,16 @@
         "failed": "Kunne ikke installere dette verktøyet. Utvid for mer informasjon."
       }
     }
+  },
+  "install": {
+    "title": "Gjør klar",
+    "subtitle": "Setter opp nedlastingsverktøyene. Dette skjer bare én gang.",
+    "ready": "Klar",
+    "failed": "Oppsettet ble ikke fullført",
+    "failedHint": "Sjekk tilkoblingen og prøv igjen.",
+    "failedTools": "Kunne ikke installere: {tools}",
+    "retry": "Prøv igjen",
+    "skip": "Fortsett likevel"
   },
   "updater": {
     "available": "Oppdatering tilgjengelig!",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "ffmpeg feilet"
       },
+      "rejectedByFilter": {
+        "shortMessage": "Filtrert bort"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "Minnefeil"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "Ukjent feil"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "Filtrert bort"
       }
     }
   }

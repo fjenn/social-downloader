@@ -44,6 +44,7 @@
     "ready": "Prêt",
     "preparing": "Démarrage…",
     "finishing": "Finalisation…",
+    "converting": "Conversion… {percent}%",
     "ofTotal": "{done} sur {total}",
     "done": "Terminé",
     "paused": "En pause",
@@ -68,6 +69,7 @@
     },
     "quality": "Qualité maximale",
     "best": "Meilleure",
+    "applePlayback": "Convertir pour les lecteurs Apple",
     "language": "Langue",
     "system": "Système",
     "saveError": "Impossible d'enregistrer ce réglage."
@@ -88,6 +90,16 @@
         "failed": "Échec de l’installation de cet outil. Développez pour plus d’informations."
       }
     }
+  },
+  "install": {
+    "title": "Préparation",
+    "subtitle": "Installation des outils de téléchargement. Cela n’arrive qu’une fois.",
+    "ready": "Prêt",
+    "failed": "La configuration n’a pas abouti",
+    "failedHint": "Vérifiez votre connexion et réessayez.",
+    "failedTools": "Installation impossible : {tools}",
+    "retry": "Réessayer",
+    "skip": "Continuer quand même"
   },
   "updater": {
     "available": "Mise à jour disponible !",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "ffmpeg échoué"
       },
+      "rejectedByFilter": {
+        "shortMessage": "Filtré"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "Erreur mémoire"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "Erreur inconnue"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "Filtré"
       }
     }
   }

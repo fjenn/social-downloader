@@ -44,6 +44,7 @@
     "ready": "Hazır",
     "preparing": "Başlatılıyor…",
     "finishing": "Tamamlanıyor…",
+    "converting": "Dönüştürülüyor… %{percent}",
     "ofTotal": "{done} / {total}",
     "done": "Bitti",
     "paused": "Duraklatıldı",
@@ -68,6 +69,7 @@
     },
     "quality": "Maksimum kalite",
     "best": "En iyi",
+    "applePlayback": "Apple oynatıcıları için dönüştür",
     "language": "Dil",
     "system": "Sistem",
     "saveError": "Ayar kaydedilemedi."
@@ -88,6 +90,16 @@
         "failed": "Bu aracı indirme başarısız oldu. Daha fazla bilgi için genişletin."
       }
     }
+  },
+  "install": {
+    "title": "Hazırlanıyor",
+    "subtitle": "İndirme araçları kuruluyor. Bu yalnızca bir kez olur.",
+    "ready": "Hazır",
+    "failed": "Kurulum tamamlanamadı",
+    "failedHint": "Bağlantınızı kontrol edip tekrar deneyin.",
+    "failedTools": "Yüklenemedi: {tools}",
+    "retry": "Tekrar dene",
+    "skip": "Yine de devam et"
   },
   "updater": {
     "available": "Güncelleme mevcut!",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "ffmpeg başarısız oldu"
       },
+      "rejectedByFilter": {
+        "shortMessage": "Filtrelendi"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "Bellek hatası"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "Bilinmeyen hata"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "Filtrelendi"
       }
     }
   }

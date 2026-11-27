@@ -44,6 +44,7 @@
     "ready": "Klaar",
     "preparing": "Starten…",
     "finishing": "Afronden…",
+    "converting": "Converteren… {percent}%",
     "ofTotal": "{done} van {total}",
     "done": "Klaar",
     "paused": "Gepauzeerd",
@@ -68,6 +69,7 @@
     },
     "quality": "Maximale kwaliteit",
     "best": "Beste",
+    "applePlayback": "Converteren voor Apple-spelers",
     "language": "Taal",
     "system": "Systeem",
     "saveError": "Instelling kon niet worden opgeslagen."
@@ -88,6 +90,16 @@
         "failed": "Kon deze tool niet installeren. Vouw uit voor meer informatie."
       }
     }
+  },
+  "install": {
+    "title": "Even voorbereiden",
+    "subtitle": "De downloadtools worden ingesteld. Dit gebeurt maar één keer.",
+    "ready": "Klaar",
+    "failed": "Instellen is niet gelukt",
+    "failedHint": "Controleer je verbinding en probeer het opnieuw.",
+    "failedTools": "Kon niet installeren: {tools}",
+    "retry": "Opnieuw proberen",
+    "skip": "Toch doorgaan"
   },
   "updater": {
     "available": "Update beschikbaar!",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "ffmpeg mislukt"
       },
+      "rejectedByFilter": {
+        "shortMessage": "Weggefilterd"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "Geheugenfout"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "Onbekende fout"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "Weggefilterd"
       }
     }
   }

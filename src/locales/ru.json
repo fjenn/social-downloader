@@ -44,6 +44,7 @@
     "ready": "Готово к загрузке",
     "preparing": "Запуск…",
     "finishing": "Завершение…",
+    "converting": "Конвертация… {percent}%",
     "ofTotal": "{done} из {total}",
     "done": "Готово",
     "paused": "Пауза",
@@ -68,6 +69,7 @@
     },
     "quality": "Макс. качество",
     "best": "Лучшее",
+    "applePlayback": "Конвертировать для плееров Apple",
     "language": "Язык",
     "system": "Системный",
     "saveError": "Не удалось сохранить настройку."
@@ -88,6 +90,16 @@
         "failed": "Не удалось установить этот инструмент. Разверните, чтобы увидеть подробности."
       }
     }
+  },
+  "install": {
+    "title": "Подготовка",
+    "subtitle": "Настраиваем инструменты загрузки. Это нужно сделать только один раз.",
+    "ready": "Готово",
+    "failed": "Настройка не завершена",
+    "failedHint": "Проверьте подключение и попробуйте снова.",
+    "failedTools": "Не удалось установить: {tools}",
+    "retry": "Повторить",
+    "skip": "Всё равно продолжить"
   },
   "updater": {
     "available": "Доступно обновление!",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "Сбой ffmpeg"
       },
+      "rejectedByFilter": {
+        "shortMessage": "Отфильтровано"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "Ошибка памяти"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "Неизвестная ошибка"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "Отфильтровано"
       }
     }
   }

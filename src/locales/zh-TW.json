@@ -44,6 +44,7 @@
     "ready": "就緒",
     "preparing": "開始中…",
     "finishing": "完成中…",
+    "converting": "轉換中… {percent}%",
     "ofTotal": "{done} / {total}",
     "done": "完成",
     "paused": "已暫停",
@@ -68,6 +69,7 @@
     },
     "quality": "最高畫質",
     "best": "最佳",
+    "applePlayback": "轉換為 Apple 播放器格式",
     "language": "語言",
     "system": "系統",
     "saveError": "無法儲存設定。"
@@ -88,6 +90,16 @@
         "failed": "安裝此工具失敗。展開以取得更多資訊。"
       }
     }
+  },
+  "install": {
+    "title": "準備中",
+    "subtitle": "正在設定下載工具，只需設定一次。",
+    "ready": "準備就緒",
+    "failed": "設定未完成",
+    "failedHint": "請檢查網路連線後再試一次。",
+    "failedTools": "無法安裝：{tools}",
+    "retry": "再試一次",
+    "skip": "仍要繼續"
   },
   "updater": {
     "available": "有可用更新！",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "ffmpeg 失敗"
       },
+      "rejectedByFilter": {
+        "shortMessage": "已被篩掉"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "記憶體錯誤"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "未知錯誤"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "已被篩掉"
       }
     }
   }

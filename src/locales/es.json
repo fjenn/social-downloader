@@ -44,6 +44,7 @@
     "ready": "Listo",
     "preparing": "Iniciando…",
     "finishing": "Finalizando…",
+    "converting": "Convirtiendo… {percent}%",
     "ofTotal": "{done} de {total}",
     "done": "Hecho",
     "paused": "En pausa",
@@ -68,6 +69,7 @@
     },
     "quality": "Calidad máxima",
     "best": "La mejor",
+    "applePlayback": "Convertir para reproductores de Apple",
     "language": "Idioma",
     "system": "Sistema",
     "saveError": "No se pudo guardar el ajuste."
@@ -88,6 +90,16 @@
         "failed": "Error al instalar esta herramienta. Expandir para ver más información."
       }
     }
+  },
+  "install": {
+    "title": "Preparando todo",
+    "subtitle": "Configurando las herramientas de descarga. Solo ocurre una vez.",
+    "ready": "Listo",
+    "failed": "La configuración no terminó",
+    "failedHint": "Revisa tu conexión e inténtalo de nuevo.",
+    "failedTools": "No se pudo instalar: {tools}",
+    "retry": "Reintentar",
+    "skip": "Continuar de todos modos"
   },
   "updater": {
     "available": "¡Actualización disponible!",

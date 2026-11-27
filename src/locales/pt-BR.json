@@ -44,6 +44,7 @@
     "ready": "Pronto",
     "preparing": "Iniciando…",
     "finishing": "Finalizando…",
+    "converting": "Convertendo… {percent}%",
     "ofTotal": "{done} de {total}",
     "done": "Concluído",
     "paused": "Pausado",
@@ -68,6 +69,7 @@
     },
     "quality": "Qualidade máxima",
     "best": "Melhor",
+    "applePlayback": "Converter para players da Apple",
     "language": "Idioma",
     "system": "Sistema",
     "saveError": "Não foi possível salvar a configuração."
@@ -88,6 +90,16 @@
         "failed": "Falha ao instalar esta ferramenta. Expanda para obter mais informações."
       }
     }
+  },
+  "install": {
+    "title": "Preparando tudo",
+    "subtitle": "Configurando as ferramentas de download. Isso só acontece uma vez.",
+    "ready": "Pronto",
+    "failed": "A configuração não terminou",
+    "failedHint": "Verifique sua conexão e tente novamente.",
+    "failedTools": "Não foi possível instalar: {tools}",
+    "retry": "Tentar novamente",
+    "skip": "Continuar mesmo assim"
   },
   "updater": {
     "available": "Atualização disponível!",
@@ -168,6 +180,9 @@
       "ffmpegFailed": {
         "shortMessage": "O ffmpeg falhou"
       },
+      "rejectedByFilter": {
+        "shortMessage": "Filtrado"
+      },
       "cannotAllocateMemory": {
         "shortMessage": "Erro de memória"
       },
@@ -203,9 +218,6 @@
       },
       "unknown": {
         "shortMessage": "Erro desconhecido"
-      },
-      "rejectedByFilter": {
-        "shortMessage": "Filtrado"
       }
     }
   }

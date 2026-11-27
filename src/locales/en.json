@@ -44,6 +44,7 @@
     "ready": "Ready",
     "preparing": "Starting…",
     "finishing": "Finishing…",
+    "converting": "Converting… {percent}%",
     "ofTotal": "{done} of {total}",
     "done": "Done",
     "paused": "Paused",
@@ -68,6 +69,7 @@
     },
     "quality": "Max quality",
     "best": "Best",
+    "applePlayback": "Convert for Apple players",
     "language": "Language",
     "system": "System",
     "saveError": "Couldn't save that setting."

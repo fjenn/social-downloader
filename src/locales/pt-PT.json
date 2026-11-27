@@ -44,6 +44,7 @@
     "ready": "Pronto",
     "preparing": "A iniciar…",
     "finishing": "A concluir…",
+    "converting": "A converter… {percent}%",
     "ofTotal": "{done} de {total}",
     "done": "Concluído",
     "paused": "Em pausa",
@@ -68,6 +69,7 @@
     },
     "quality": "Qualidade máxima",
     "best": "Melhor",
+    "applePlayback": "Converter para leitores da Apple",
     "language": "Idioma",
     "system": "Sistema",
     "saveError": "Não foi possível guardar a definição."
@@ -88,6 +90,16 @@
         "failed": "Falha ao instalar esta ferramenta. Expande para mais informações."
       }
     }
+  },
+  "install": {
+    "title": "A preparar",
+    "subtitle": "A configurar as ferramentas de transferência. Isto só acontece uma vez.",
+    "ready": "Pronto",
+    "failed": "A configuração não terminou",
+    "failedHint": "Verifique a ligação e tente novamente.",
+    "failedTools": "Não foi possível instalar: {tools}",
+    "retry": "Tentar novamente",
+    "skip": "Continuar mesmo assim"
   },
   "updater": {
     "available": "Atualização disponível!",
@@ -167,6 +179,9 @@
       },
       "ffmpegFailed": {
         "shortMessage": "ffmpeg falhou"
+      },
+      "rejectedByFilter": {
+        "shortMessage": "Filtrado"
       },
       "cannotAllocateMemory": {
         "shortMessage": "Erro de memória"
