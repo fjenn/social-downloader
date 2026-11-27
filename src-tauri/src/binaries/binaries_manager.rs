@@ -12,7 +12,7 @@ use fs_extra::dir::{move_dir, CopyOptions};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use tauri::{AppHandle, Emitter, Error, Manager, Wry};
+use tauri::{AppHandle, Emitter, Error, Manager, Runtime, Wry};
 use tokio::fs;
 use tokio::io::AsyncWriteExt;
 
@@ -95,19 +95,27 @@ struct ToolComplete {
   tool: String,
 }
 
-pub struct BinariesManager {
-  app: AppHandle<Wry>,
+pub struct BinariesManager<R: Runtime = Wry> {
+  app: AppHandle<R>,
   client: reqwest::Client,
   bin_dir: PathBuf,
+  /// Serialises installs: the startup sync and the frontend's
+  /// `binaries_ensure` wait for each other instead of racing.
+  install_lock: tokio::sync::Mutex<()>,
 }
 
-impl BinariesManager {
-  pub fn new(app: &AppHandle<Wry>) -> Self {
+impl<R: Runtime> BinariesManager<R> {
+  pub fn new(app: &AppHandle<R>) -> Self {
     let paths_manager = app.state::<PathsManager>();
+    Self::with_bin_dir(app, paths_manager.bin_dir().clone())
+  }
+
+  pub fn with_bin_dir(app: &AppHandle<R>, bin_dir: PathBuf) -> Self {
     Self {
       app: app.clone(),
       client: reqwest::Client::new(),
-      bin_dir: paths_manager.bin_dir().clone(),
+      bin_dir,
+      install_lock: tokio::sync::Mutex::new(()),
     }
   }
 
@@ -193,7 +201,21 @@ impl BinariesManager {
     Ok(CheckResult { tools })
   }
 
+  /// Startup sync, independent of the frontend: installs missing tools, and
+  /// updates outdated ones when `allow_updates` is set.
+  pub async fn sync_on_startup(&self, allow_updates: bool) -> Result<Vec<String>, AnyError> {
+    let mut tools = self.check().await?.tools;
+    if !allow_updates {
+      tools.retain(|tool| self.canonical_path(tool).is_ok_and(|path| !path.exists()));
+    }
+    if !tools.is_empty() {
+      self.ensure(Some(&tools)).await?;
+    }
+    Ok(tools)
+  }
+
   pub async fn ensure(&self, allow: Option<&[String]>) -> Result<(), AnyError> {
+    let _install = self.install_lock.lock().await;
     let bin = &self.bin_dir;
     tokio::fs::create_dir_all(&bin).await?;
 

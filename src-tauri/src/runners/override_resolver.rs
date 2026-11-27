@@ -1,12 +1,11 @@
 use crate::models::download::{
-  AudioOutputOverrides, AuthOverrides, InputOverrides, NetworkOverrides, OutputOverrides,
-  SponsorBlockOverrides, SubtitleOverrides, VideoOutputOverrides,
+  AudioOutputOverrides, InputOverrides, NetworkOverrides, OutputOverrides, SponsorBlockOverrides,
+  SubtitleOverrides, VideoOutputOverrides,
 };
 use crate::state::config_models::{
-  AudioOutputSettings, AuthSettings, InputSettings, NetworkSettings, OutputSettings,
-  SponsorBlockSettings, SubtitleSettings, VideoOutputSettings,
+  AudioOutputSettings, InputSettings, NetworkSettings, OutputSettings, SponsorBlockSettings,
+  SubtitleSettings, VideoOutputSettings,
 };
-use crate::stronghold::stronghold_state::AuthSecrets;
 
 macro_rules! apply_nested_patch {
   ($patch:expr, $target:expr, $field:ident) => {
@@ -120,45 +119,17 @@ impl ApplyPatch<InputSettings> for InputOverrides {
   }
 }
 
-impl ApplyPatch<AuthSettings> for AuthOverrides {
-  fn apply_to(&self, target: &mut AuthSettings) {
-    if let Some(cookie_file) = self.cookie_file.as_ref() {
-      target.cookie_file = Some(cookie_file.clone());
-    }
-    apply_clone_patch!(self, target, cookie_browser);
-  }
-}
-
-impl ApplyPatch<AuthSecrets> for AuthOverrides {
-  fn apply_to(&self, target: &mut AuthSecrets) {
-    if let Some(username) = self.username.as_ref() {
-      target.username = Some(username.clone());
-    }
-    if let Some(password) = self.password.as_ref() {
-      target.password = Some(password.clone());
-    }
-    if let Some(video_password) = self.video_password.as_ref() {
-      target.video_password = Some(video_password.clone());
-    }
-    if let Some(bearer_token) = self.bearer_token.as_ref() {
-      target.bearer_token = Some(bearer_token.clone());
-    }
-    apply_clone_patch!(self, target, headers);
-  }
-}
-
 #[cfg(test)]
 mod tests {
   use super::resolve_with_patch;
   use crate::models::download::{
-    AudioOutputOverrides, AuthOverrides, OutputOverrides, SubtitleOverrides, VideoOutputOverrides,
+    AudioOutputOverrides, OutputOverrides, SubtitleOverrides, VideoOutputOverrides,
   };
   use crate::models::download::{
     AudioPostprocessPreset, TranscodePolicy, VideoContainer, VideoPostprocessMode,
     VideoPostprocessPreset,
   };
-  use crate::state::config_models::{AuthSettings, OutputSettings, SubtitleSettings};
-  use crate::stronghold::stronghold_state::AuthSecrets;
+  use crate::state::config_models::{OutputSettings, SubtitleSettings};
 
   #[test]
   fn resolve_output_applies_partial_nested_patch() {
@@ -265,38 +236,5 @@ mod tests {
     let resolved = resolve_with_patch(&base, Some(&patch));
     assert_eq!(resolved.languages, vec!["ja".to_string(), "en".to_string()]);
     assert_eq!(resolved.format_preference, vec!["vtt".to_string()]);
-  }
-
-  #[test]
-  fn resolve_auth_settings_and_secrets() {
-    let base_settings = AuthSettings {
-      cookie_file: Some("/tmp/default-cookies.txt".into()),
-      cookie_browser: "none".into(),
-    };
-    let base_secrets = AuthSecrets {
-      username: Some("u0".into()),
-      password: Some("p0".into()),
-      video_password: None,
-      bearer_token: None,
-      headers: vec!["X-A: 1".into()],
-    };
-    let patch = AuthOverrides {
-      cookie_browser: Some("firefox".into()),
-      username: Some("u1".into()),
-      headers: Some(vec!["X-B: 2".into()]),
-      ..Default::default()
-    };
-
-    let resolved_settings = resolve_with_patch(&base_settings, Some(&patch));
-    let resolved_secrets = resolve_with_patch(&base_secrets, Some(&patch));
-
-    assert_eq!(resolved_settings.cookie_browser, "firefox");
-    assert_eq!(
-      resolved_settings.cookie_file,
-      Some("/tmp/default-cookies.txt".into())
-    );
-    assert_eq!(resolved_secrets.username, Some("u1".into()));
-    assert_eq!(resolved_secrets.password, Some("p0".into()));
-    assert_eq!(resolved_secrets.headers, vec!["X-B: 2".to_string()]);
   }
 }

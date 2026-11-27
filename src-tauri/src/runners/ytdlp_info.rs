@@ -3,7 +3,9 @@ use crate::models::download::{DownloadOverrides, FormatOptions};
 use crate::models::{MediaDiagnosticPayload, MediaFatalPayload, ParsedMedia, TrackType};
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_info::parse_ytdlp_info;
+use crate::runners::youtube;
 use crate::runners::ytdlp_runner::YtdlpRunner;
+use crate::snapchat;
 use std::borrow::Cow;
 use std::fmt;
 use tauri::{AppHandle, Emitter, Manager};
@@ -29,17 +31,14 @@ impl fmt::Display for YtdlpInfoFetchError {
 
 impl std::error::Error for YtdlpInfoFetchError {}
 
-pub async fn run_ytdlp_info_fetch(
-  app: &AppHandle,
-  id: String,
-  group_id: String,
+/// The yt-dlp invocation used to fetch metadata for a URL.
+pub fn build_info_runner(
+  runner: YtdlpRunner,
   url: &str,
   format: Option<FormatOptions>,
-  overrides: Option<DownloadOverrides>,
-) -> Result<Option<ParsedMedia>, YtdlpInfoFetchError> {
-  static RULES_JSON: &str = include_str!("../diagnostic_rules.json");
-
-  let runner = YtdlpRunner::new(app)
+  overrides: Option<&DownloadOverrides>,
+) -> YtdlpRunner {
+  runner
     .with_format_args(
       &format.unwrap_or(FormatOptions {
         track_type: TrackType::Both,
@@ -53,12 +52,35 @@ pub async fn run_ytdlp_info_fetch(
       }),
       None,
     )
-    .with_input_args(overrides.as_ref())
-    .with_input_filter_args(overrides.as_ref())
-    .with_auth_args(overrides.as_ref())
-    .with_network_args(overrides.as_ref())
+    .with_input_args(overrides)
+    .with_input_filter_args(overrides)
+    .with_network_args(overrides)
     .with_args(["-J", "--flat-playlist"])
-    .with_url(url);
+    .with_url(url)
+}
+
+pub async fn run_ytdlp_info_fetch(
+  app: &AppHandle,
+  id: String,
+  group_id: String,
+  url: &str,
+  format: Option<FormatOptions>,
+  overrides: Option<DownloadOverrides>,
+) -> Result<Option<ParsedMedia>, YtdlpInfoFetchError> {
+  static RULES_JSON: &str = include_str!("../diagnostic_rules.json");
+
+  if snapchat::is_snapchat_url(url) {
+    return match snapchat::fetch_parsed(url, id.clone()).await {
+      Ok(media) => Ok(Some(media)),
+      Err(message) => {
+        let _ = app.emit(
+          "media_fatal",
+          MediaFatalPayload::with_exit(group_id, id, 1, message.clone()),
+        );
+        Err(YtdlpInfoFetchError::RunnerFailed(message))
+      }
+    };
+  }
 
   let matcher = match DiagnosticMatcher::from_json(RULES_JSON) {
     Ok(m) => m,
@@ -78,20 +100,46 @@ pub async fn run_ytdlp_info_fetch(
 
   let error_parser = YtdlpErrorParser::new(&id, &group_id, matcher);
 
-  let output = match runner.output().await {
-    Ok(o) => o,
-    Err(e) => {
-      let _ = app.emit(
-        "media_fatal",
-        MediaFatalPayload::with_exit(
-          group_id.clone(),
-          id.clone(),
-          1,
-          format!("Failed to spawn yt-dlp: {e}"),
-        ),
-      );
-      return Err(YtdlpInfoFetchError::RunnerFailed(e));
+  let mut blocked_retries = 0;
+  let output = loop {
+    let runner = build_info_runner(
+      YtdlpRunner::new(app),
+      url,
+      format.clone(),
+      overrides.as_ref(),
+    );
+    let permit = youtube::permit_for(url).await;
+    let result = runner.output().await;
+    drop(permit);
+    let output = match result {
+      Ok(o) => o,
+      Err(e) => {
+        let _ = app.emit(
+          "media_fatal",
+          MediaFatalPayload::with_exit(
+            group_id.clone(),
+            id.clone(),
+            1,
+            format!("Failed to spawn yt-dlp: {e}"),
+          ),
+        );
+        return Err(YtdlpInfoFetchError::RunnerFailed(e));
+      }
+    };
+    if !output.status.success()
+      && youtube::should_retry(
+        url,
+        &String::from_utf8_lossy(&output.stderr),
+        blocked_retries,
+      )
+    {
+      let delay = youtube::backoff(blocked_retries);
+      blocked_retries += 1;
+      tracing::info!("YouTube blocked info fetch {id}; retry {blocked_retries} in {delay:?}");
+      tokio::time::sleep(delay).await;
+      continue;
     }
+    break output;
   };
 
   let stdout_text = String::from_utf8_lossy(&output.stdout);

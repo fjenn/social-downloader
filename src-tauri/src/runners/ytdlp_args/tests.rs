@@ -123,7 +123,7 @@ fn audio_format_args_include_track_and_encoding_preferences() {
       "-f",
       "ba[language=en]/ba/best",
       "-S",
-      "lang:en,channels:2,abr~128,acodec:aac,aext:mp3",
+      "lang:en,channels:2,abr~128,acodec:aac,aext:m4a,acodec:aac",
     ]
     .into_iter()
     .map(String::from)
@@ -147,7 +147,7 @@ fn video_format_args_include_track_and_encoding_preferences() {
   assert_eq!(args[2], "-S");
   assert_eq!(
     args[3],
-    "lang:ja,height:1080,fps:60,vcodec:avc1,vext:mp4,vext:m4a"
+    "lang:ja,height:1080,fps:60,res,fps,vcodec:avc1,vbr,vext:mp4,aext:m4a"
   );
 }
 
@@ -169,7 +169,7 @@ fn both_format_args_include_audio_and_video_encoding_preferences() {
   assert_eq!(args[2], "-S");
   assert_eq!(
     args[3],
-    "lang:fr-FR,height:720,fps:30,vcodec:vp9,acodec:opus,vext:mp4,vext:m4a"
+    "lang:fr-FR,height:720,fps:30,res,fps,vcodec:vp9,acodec:opus,vbr,abr,vext:mp4,aext:m4a"
   );
 }
 
@@ -180,7 +180,7 @@ fn audio_format_args_without_abr() {
 
   let args = build_format_args(&format_options, &settings);
 
-  let expected: Vec<String> = vec!["-x", "-f", "ba/best", "-S", "lang,aext:mp3"]
+  let expected: Vec<String> = vec!["-x", "-f", "ba/best", "-S", "lang,aext:m4a,acodec:aac"]
     .into_iter()
     .map(String::from)
     .collect();
@@ -195,10 +195,16 @@ fn audio_format_args_with_abr() {
 
   let args = build_format_args(&format_options, &settings);
 
-  let expected: Vec<String> = vec!["-x", "-f", "ba/best", "-S", "lang,abr~44,aext:mp3"]
-    .into_iter()
-    .map(String::from)
-    .collect();
+  let expected: Vec<String> = vec![
+    "-x",
+    "-f",
+    "ba/best",
+    "-S",
+    "lang,abr~44,aext:m4a,acodec:aac",
+  ]
+  .into_iter()
+  .map(String::from)
+  .collect();
 
   assert_eq!(args, expected);
 }
@@ -214,7 +220,7 @@ fn video_format_args_with_height_fps_and_mp4_bias() {
     "-f",
     "bv[height<=720][fps<=60]/bv[height<=720]/bv[fps<=60]/bv/b[height<=720][fps<=60]/b[height<=720]/b[fps<=60]/b",
     "-S",
-    "lang,height:720,fps:60,vcodec:avc1,vext:mp4,vext:m4a",
+    "lang,height:720,fps:60,res,fps,vcodec:h264,vbr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -236,7 +242,7 @@ fn video_format_args_with_height_fps_and_mkv_no_mp4_bias() {
     "-f",
     "bv[height<=720][fps<=60]/bv[height<=720]/bv[fps<=60]/bv/b[height<=720][fps<=60]/b[height<=720]/b[fps<=60]/b",
     "-S",
-    "lang,height:720,fps:60,vext",
+    "lang,height:720,fps:60,res,fps,hdr:12,vcodec,vbr,vext",
   ]
     .into_iter()
     .map(String::from)
@@ -256,7 +262,7 @@ fn both_format_args_uses_both_selector_and_mp4_bias() {
     "-f",
     "bv*[height<=1080][fps<=30]+ba/b[height<=1080][fps<=30]/bv*[height<=1080]+ba/b[height<=1080]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:1080,fps:30,vcodec:avc1,acodec:aac,vext:mp4,vext:m4a",
+    "lang,height:1080,fps:30,res,fps,vcodec:h264,acodec:aac,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -266,7 +272,7 @@ fn both_format_args_uses_both_selector_and_mp4_bias() {
 }
 
 #[test]
-fn video_format_args_with_mp4_bias_prefers_avc1() {
+fn video_format_args_with_mp4_prefer_h264_at_equal_resolution() {
   let format_options = make_video_format_options(Some(720), Some(60));
   let settings = OutputSettings::default();
 
@@ -276,7 +282,7 @@ fn video_format_args_with_mp4_bias_prefers_avc1() {
     "-f",
     "bv[height<=720][fps<=60]/bv[height<=720]/bv[fps<=60]/bv/b[height<=720][fps<=60]/b[height<=720]/b[fps<=60]/b",
     "-S",
-    "lang,height:720,fps:60,vcodec:avc1,vext:mp4,vext:m4a",
+    "lang,height:720,fps:60,res,fps,vcodec:h264,vbr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -286,7 +292,7 @@ fn video_format_args_with_mp4_bias_prefers_avc1() {
 }
 
 #[test]
-fn both_format_args_with_mp4_bias_prefers_avc1_and_aac() {
+fn both_format_args_with_mp4_prefer_aac_audio() {
   let format_options = make_both_format_options(Some(1080), Some(30));
   let settings = OutputSettings::default();
 
@@ -296,7 +302,7 @@ fn both_format_args_with_mp4_bias_prefers_avc1_and_aac() {
     "-f",
     "bv*[height<=1080][fps<=30]+ba/b[height<=1080][fps<=30]/bv*[height<=1080]+ba/b[height<=1080]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:1080,fps:30,vcodec:avc1,acodec:aac,vext:mp4,vext:m4a",
+    "lang,height:1080,fps:30,res,fps,vcodec:h264,acodec:aac,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -306,7 +312,7 @@ fn both_format_args_with_mp4_bias_prefers_avc1_and_aac() {
 }
 
 #[test]
-fn video_format_args_with_mkv_bias_does_not_prefer_avc1() {
+fn video_format_args_with_mkv_has_no_mp4_tiebreak() {
   let format_options = make_video_format_options(Some(720), Some(60));
 
   let mut settings = OutputSettings::default();
@@ -318,7 +324,7 @@ fn video_format_args_with_mkv_bias_does_not_prefer_avc1() {
     "-f",
     "bv[height<=720][fps<=60]/bv[height<=720]/bv[fps<=60]/bv/b[height<=720][fps<=60]/b[height<=720]/b[fps<=60]/b",
     "-S",
-    "lang,height:720,fps:60,vext",
+    "lang,height:720,fps:60,res,fps,hdr:12,vcodec,vbr,vext",
   ]
     .into_iter()
     .map(String::from)
@@ -339,7 +345,7 @@ fn both_format_args_with_explicit_audio_encoding_skips_default_aac_bias() {
     "-f",
     "bv*[height<=720][fps<=30]+ba/b[height<=720][fps<=30]/bv*[height<=720]+ba/b[height<=720]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:720,fps:30,vcodec:avc1,acodec:opus,vext:mp4,vext:m4a",
+    "lang,height:720,fps:30,res,fps,vcodec:h264,acodec:opus,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -359,7 +365,7 @@ fn both_format_args_use_bounded_resolution_filters_for_4k_selection() {
     "-f",
     "bv*[height<=2160][fps<=30]+ba/b[height<=2160][fps<=30]/bv*[height<=2160]+ba/b[height<=2160]/bv*[fps<=30]+ba/b[fps<=30]/bv*+ba/b",
     "-S",
-    "lang,height:2160,fps:30,vcodec:avc1,acodec:aac,vext:mp4,vext:m4a",
+    "lang,height:2160,fps:30,res,fps,vcodec:h264,acodec:aac,vbr,abr,vext:mp4,aext:m4a",
   ]
   .into_iter()
   .map(String::from)
@@ -464,7 +470,7 @@ fn audio_output_args_custom_postprocess_adds_ffmpeg_args() {
       "--output-na-placeholder",
       "",
       "--audio-format",
-      "mp3",
+      "m4a",
       "--audio-quality",
       "0",
       "--postprocessor-args",

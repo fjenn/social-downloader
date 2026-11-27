@@ -1,13 +1,16 @@
 use crate::logging::LogStoreState;
-use crate::models::download::DownloadSection;
+use crate::models::download::{DownloadSection, VideoContainer};
 use crate::models::{
   MediaDiagnosticPayload, MediaFatalPayload, MediaProgressComplete, ProgressEvent,
 };
 use crate::parsers::ytdlp_error::{DiagnosticMatcher, YtdlpErrorParser};
 use crate::parsers::ytdlp_progress::{progress_category_for_track_type, YtdlpProgressParser};
+use crate::runners::url_rewrite::{needs_format_check, rewrite_for_ytdlp};
+use crate::runners::youtube;
 use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
 use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::scheduling::group_state::subscribe_group;
+use crate::snapchat;
 use std::fmt;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::watch;
@@ -37,54 +40,161 @@ impl fmt::Display for YtdlpDownloadError {
 
 impl std::error::Error for YtdlpDownloadError {}
 
+/// The yt-dlp invocation used to download one entry. Snapchat entries are
+/// resolved to their direct (no-watermark) media first.
+pub async fn build_download_runner(
+  runner: YtdlpRunner,
+  entry: &DownloadEntry,
+) -> Result<YtdlpRunner, String> {
+  let overrides = entry.overrides.as_ref();
+  let mut runner = runner
+    .with_progress_args()
+    .with_network_args(overrides)
+    .with_subtitle_args(overrides, entry.subtitle_inventory.as_ref())
+    .with_sponsorblock_args(overrides)
+    .with_format_args(&entry.format, overrides)
+    .with_input_filter_args(overrides)
+    .with_input_args(overrides);
+  let output_args = runner
+    .output_args(&entry.format, overrides)
+    .map_err(|err| format!("Invalid download configuration: {err}"))?;
+  runner = runner.with_args(output_args).with_location_args(
+    &entry.format.track_type,
+    &entry.template_context,
+    overrides,
+  );
+
+  if snapchat::is_snapchat_url(&entry.url) {
+    let media = snapchat::resolve_media(&entry.url).await?;
+    return Ok(
+      runner
+        .with_args(snapchat::ytdlp_metadata_args(&media))
+        .with_url(&snapchat::ytdlp_media_url(&media)),
+    );
+  }
+
+  let url = rewrite_for_ytdlp(&entry.url);
+  if needs_format_check(&url) {
+    runner = runner.with_args(["--check-formats"]);
+  }
+  Ok(runner.with_url(&url))
+}
+
 pub async fn run_ytdlp_download(
   app: AppHandle,
   entry: DownloadEntry,
 ) -> Result<(), YtdlpDownloadError> {
-  let runner = YtdlpRunner::new(&app)
-    .with_progress_args()
-    .with_network_args(entry.overrides.as_ref())
-    .with_auth_args(entry.overrides.as_ref())
-    .with_subtitle_args(entry.overrides.as_ref(), entry.subtitle_inventory.as_ref())
-    .with_sponsorblock_args(entry.overrides.as_ref())
-    .with_format_args(&entry.format, entry.overrides.as_ref())
-    .with_input_filter_args(entry.overrides.as_ref())
-    .with_input_args(entry.overrides.as_ref());
-  let output_args = match runner.output_args(&entry.format, entry.overrides.as_ref()) {
-    Ok(args) => args,
-    Err(err) => {
-      emit_internal_fatal(
-        &app,
-        &entry,
-        format!("Invalid download configuration: {err}"),
-        Some(err.clone()),
-      );
-      return Err(YtdlpDownloadError::InvalidArguments(err));
-    }
-  };
-  let runner = runner
-    .with_args(output_args)
-    .with_location_args(
-      &entry.format.track_type,
-      &entry.template_context,
-      entry.overrides.as_ref(),
-    )
-    .with_url(&entry.url);
-
   static RULES_JSON: &str = include_str!("../diagnostic_rules.json");
-  let matcher = match DiagnosticMatcher::from_json(RULES_JSON) {
-    Ok(matcher) => matcher,
-    Err(err) => {
-      emit_internal_fatal(
-        &app,
-        &entry,
-        format!("Invalid diagnostic rules: {err}"),
-        Some(err.to_string()),
-      );
-      return Err(YtdlpDownloadError::InvalidDiagnosticRules(err.to_string()));
-    }
-  };
+  if let Err(err) = DiagnosticMatcher::from_json(RULES_JSON) {
+    emit_internal_fatal(
+      &app,
+      &entry,
+      format!("Invalid diagnostic rules: {err}"),
+      Some(err.to_string()),
+    );
+    return Err(YtdlpDownloadError::InvalidDiagnosticRules(err.to_string()));
+  }
 
+  let mut entry = entry;
+  let mut blocked_retries = 0;
+  let mut mkv_fallback = false;
+  loop {
+    let runner = match build_download_runner(YtdlpRunner::new(&app), &entry).await {
+      Ok(runner) => runner,
+      Err(err) => {
+        emit_internal_fatal(&app, &entry, err.clone(), Some(err.clone()));
+        return Err(YtdlpDownloadError::InvalidArguments(err));
+      }
+    };
+    let matcher = DiagnosticMatcher::from_json(RULES_JSON)
+      .map_err(|err| YtdlpDownloadError::InvalidDiagnosticRules(err.to_string()))?;
+
+    let permit = youtube::permit_for(&entry.url).await;
+    let attempt = run_attempt(&app, &entry, runner, matcher).await;
+    drop(permit);
+
+    let (exit, log, diagnostics) = match attempt {
+      Attempt::Done(result) => return result,
+      Attempt::Failed {
+        exit,
+        log,
+        diagnostics,
+      } => (exit, log, diagnostics),
+    };
+
+    let output = log.join("\n");
+    if youtube::should_retry(&entry.url, &output, blocked_retries) {
+      let delay = youtube::backoff(blocked_retries);
+      blocked_retries += 1;
+      tracing::info!(
+        "YouTube blocked download {}; retry {blocked_retries} in {delay:?}",
+        entry.id
+      );
+      tokio::time::sleep(delay).await;
+      if is_cancelled_now(&subscribe_group(&entry.group_id)) {
+        return Ok(());
+      }
+      continue;
+    }
+    if !mkv_fallback && is_merge_failure(&output) {
+      tracing::info!("mp4 merge failed for {}; retrying as mkv", entry.id);
+      mkv_fallback = true;
+      entry = with_mkv_container(entry);
+      continue;
+    }
+
+    for diagnostic in diagnostics {
+      app.emit("media_diagnostic", diagnostic).ok();
+    }
+    let _ = app.emit(
+      "media_fatal",
+      MediaFatalPayload::with_exit(
+        entry.group_id.clone(),
+        entry.id.clone(),
+        exit,
+        format!("Download failed for group {}", entry.group_id),
+      ),
+    );
+    return Err(YtdlpDownloadError::NonZeroExit(exit));
+  }
+}
+
+enum Attempt {
+  /// Finished for good: success, cancellation or an unrecoverable error
+  /// (already reported to the frontend).
+  Done(Result<(), YtdlpDownloadError>),
+  /// yt-dlp exited non-zero; the caller decides between retry and failure.
+  Failed {
+    exit: i32,
+    log: Vec<String>,
+    diagnostics: Vec<MediaDiagnosticPayload>,
+  },
+}
+
+/// yt-dlp couldn't merge or remux into mp4 (codec not allowed in mp4).
+fn is_merge_failure(output: &str) -> bool {
+  output.contains("ERROR: Postprocessing")
+    && (output.contains("Conversion failed")
+      || output.contains("Could not write header")
+      || output.contains("not currently supported in container"))
+}
+
+fn with_mkv_container(mut entry: DownloadEntry) -> DownloadEntry {
+  let overrides = entry.overrides.get_or_insert_with(Default::default);
+  let output = overrides.output.get_or_insert_with(Default::default);
+  let video = output.video.get_or_insert_with(Default::default);
+  video.container = Some(VideoContainer::Mkv);
+  entry
+}
+
+/// One yt-dlp run. Diagnostics are held back until we know whether this run
+/// is the final one, so a retried failure doesn't flash errors in the UI.
+async fn run_attempt(
+  app: &AppHandle,
+  entry: &DownloadEntry,
+  runner: YtdlpRunner,
+  matcher: DiagnosticMatcher,
+) -> Attempt {
   let error_parser = YtdlpErrorParser::new(&entry.id, &entry.group_id, matcher);
   let partial_download_duration_secs = entry
     .overrides
@@ -109,10 +219,12 @@ pub async fn run_ytdlp_download(
         "media_fatal",
         MediaFatalPayload::with_exit(entry.group_id.clone(), entry.id.clone(), 1, message),
       );
-      return Err(YtdlpDownloadError::SpawnFailed(err));
+      return Attempt::Done(Err(YtdlpDownloadError::SpawnFailed(err)));
     }
   };
   let mut cancel_rx = subscribe_group(&entry.group_id);
+  let mut log: Vec<String> = Vec::new();
+  let mut diagnostics: Vec<MediaDiagnosticPayload> = Vec::new();
 
   loop {
     tokio::select! {
@@ -124,26 +236,26 @@ pub async fn run_ytdlp_download(
         if is_cancelled_now(&cancel_rx) {
           tracing::info!("Cancelled processing for group_id {}", entry.group_id);
           let _ = child.kill_tree();
-          return Ok(());
+          return Attempt::Done(Ok(()));
         }
 
-        let log_state = app.state::<LogStoreState>();
-
         match event {
-          YtdlpCommandEvent::Stdout(line) => {
-            let line_str = String::from_utf8_lossy(&line);
-            store_log_line(&line_str, &entry, log_state, &app);
-            parse_progress_line(&line_str, &mut progress_parser, &app);
-            parse_error_line(&line_str, &error_parser, &app);
-          }
-          YtdlpCommandEvent::Stderr(line) => {
-            let line_str = String::from_utf8_lossy(&line);
-            store_log_line(&line_str, &entry, log_state, &app);
-            parse_progress_line(&line_str, &mut progress_parser, &app);
-            parse_error_line(&line_str, &error_parser, &app);
+          YtdlpCommandEvent::Stdout(line) | YtdlpCommandEvent::Stderr(line) => {
+            let line_str = String::from_utf8_lossy(&line).into_owned();
+            store_log_line(&line_str, entry, app.state::<LogStoreState>(), app);
+            parse_progress_line(&line_str, &mut progress_parser, app);
+            if let Some(event) = error_parser.parse_line(&line_str) {
+              diagnostics.push(MediaDiagnosticPayload::from_diagnostic_event(event));
+            }
+            if line_str.starts_with("ERROR") || line_str.starts_with("WARNING") {
+              log.push(line_str);
+            }
           }
           YtdlpCommandEvent::Terminated(term) => {
             if term.code == Some(0) {
+              for diagnostic in diagnostics {
+                app.emit("media_diagnostic", diagnostic).ok();
+              }
               let _ = app.emit(
                 "media_complete",
                 MediaProgressComplete {
@@ -151,26 +263,18 @@ pub async fn run_ytdlp_download(
                   group_id: entry.group_id.clone(),
                 },
               );
-              return Ok(());
+              return Attempt::Done(Ok(()));
             }
-
-            let exit = term.code.unwrap_or(1);
-            let _ = app.emit(
-              "media_fatal",
-              MediaFatalPayload::with_exit(
-                entry.group_id.clone(),
-                entry.id.clone(),
-                exit,
-                format!("Download failed for group {}", entry.group_id),
-              ),
-            );
-            return Err(YtdlpDownloadError::NonZeroExit(exit));
+            return Attempt::Failed {
+              exit: term.code.unwrap_or(1),
+              log,
+              diagnostics,
+            };
           }
           YtdlpCommandEvent::Error(err) => {
             let msg = format!("Download failed for group {}: {}", entry.group_id, err);
-            emit_internal_fatal(&app, &entry, msg.clone(), Some(err.clone()));
-
-            return Err(YtdlpDownloadError::RunnerError(err));
+            emit_internal_fatal(app, entry, msg, Some(err.clone()));
+            return Attempt::Done(Err(YtdlpDownloadError::RunnerError(err)));
           }
         }
       }
@@ -178,19 +282,19 @@ pub async fn run_ytdlp_download(
         if is_cancelled_now(&cancel_rx) {
           tracing::info!("Cancelled processing for group_id {}", entry.group_id);
           let _ = child.kill_tree();
-          return Ok(());
+          return Attempt::Done(Ok(()));
         }
       }
     }
   }
 
   emit_internal_fatal(
-    &app,
-    &entry,
+    app,
+    entry,
     "yt-dlp event stream ended unexpectedly".to_string(),
     None,
   );
-  Err(YtdlpDownloadError::EventStreamEnded)
+  Attempt::Done(Err(YtdlpDownloadError::EventStreamEnded))
 }
 
 fn emit_internal_fatal(
@@ -237,17 +341,6 @@ fn parse_progress_line(line: &str, progress_parser: &mut YtdlpProgressParser, ap
         app.emit("media_progress_stage", progress).ok();
       }
     }
-  }
-}
-
-fn parse_error_line(line: &str, error_parser: &YtdlpErrorParser, app: &AppHandle) {
-  if let Some(event) = error_parser.parse_line(line) {
-    app
-      .emit(
-        "media_diagnostic",
-        MediaDiagnosticPayload::from_diagnostic_event(event),
-      )
-      .ok();
   }
 }
 
