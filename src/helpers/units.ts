@@ -54,14 +54,15 @@ export function formatBytes(bytes: number | string): string {
 }
 
 export function formatBytesPerSec(bps: number): string {
-  const units = ['B/s', 'KiB/s', 'MiB/s', 'GiB/s'];
+  // Decimal units, like Finder: "2.9 MB/s".
+  const units = ['B/s', 'KB/s', 'MB/s', 'GB/s'];
   let idx = 0;
   let value = bps;
-  while (value >= 1024 && idx < units.length - 1) {
-    value /= 1024;
+  while (value >= 1000 && idx < units.length - 1) {
+    value /= 1000;
     idx++;
   }
-  return `${value.toFixed(1)} ${units[idx]}`;
+  return `${value.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
 }
 
 export function formatDuration(secs: number): string {
