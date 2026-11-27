@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Open Video Downloader",
-  "mainBinaryName": "open-video-downloader",
+  "productName": "Snag",
+  "mainBinaryName": "snag",
   "version": "3.2.1",
-  "identifier": "com.jelleglebbeek.youtube-dl-gui",
+  "identifier": "tech.opena.snag",
   "build": {
     "beforeDevCommand": "npm run build:isolation && npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,11 +14,11 @@
     "windows": [
       {
         "create": false,
-        "title": "Open Video Downloader",
-        "width": 800,
-        "minWidth": 750,
-        "height": 900,
-        "minHeight": 650,
+        "title": "Snag",
+        "width": 760,
+        "minWidth": 560,
+        "height": 820,
+        "minHeight": 600,
         "visible": false,
         "dragDropEnabled": false
       }

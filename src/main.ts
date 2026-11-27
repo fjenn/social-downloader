@@ -1,6 +1,7 @@
 import { createApp } from 'vue';
 import { createPinia } from 'pinia';
 import App from './App.vue';
+import '@fontsource-variable/geist';
 import './app.css';
 import router from './router';
 import { clearMocks } from '@tauri-apps/api/mocks';
@@ -13,7 +14,6 @@ import { configHandlers } from '../tests/utils/mocks/configHandlers';
 import { binaryHandlers } from '../tests/utils/mocks/binaryHandlers';
 import { updateHandlers } from '../tests/utils/mocks/updateHandlers';
 import { invoke } from '@tauri-apps/api/core';
-import { strongholdHandlers } from '../tests/utils/mocks/strongholdHandlers';
 import { getDefaultLocale, i18n, type Locale } from './i18n';
 import { createSentryPiniaPlugin } from '@sentry/vue';
 import { createSentry } from './sentry.ts';
@@ -27,11 +27,11 @@ const app = createApp(App);
 
 if (import.meta.env.DEV) {
   (globalThis as typeof globalThis & {
-    __OVD_DEBUG__?: {
+    __SNAG_DEBUG__?: {
       pinia: typeof pinia;
       getStore: (id: string) => unknown;
     };
-  }).__OVD_DEBUG__ = {
+  }).__SNAG_DEBUG__ = {
     pinia,
     getStore: (id: string) => (pinia as typeof pinia & { _s: Map<string, unknown> })._s.get(id),
   };
@@ -46,7 +46,6 @@ if (__E2E__) {
     ...configHandlers,
     ...binaryHandlers,
     ...updateHandlers,
-    ...strongholdHandlers,
   });
 }
 

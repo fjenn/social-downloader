@@ -21,12 +21,40 @@ export const mediaHandlers: Record<string, IPCHandler> = {
       void emitPlaylistLeader(id, url, groupId, 50);
       return groupId;
     }
-    void emit<MediaAddPayload>('media_add', {
-      groupId,
-      total: 1,
-      item: { id, url, title: 'Test Video', audioCodecs: ['aac'], formats: sampleFormats, filesize: 123, isLeader: true },
-    });
+    if (url.includes('missing')) {
+      setTimeout(() => {
+        void emit('media_fatal', {
+          id, groupId, exitCode: 1, internal: false, message: 'Video unavailable', details: null, timestamp: Date.now(),
+        });
+      }, 300);
+      return groupId;
+    }
+    setTimeout(() => {
+      void emit<MediaAddPayload>('media_add', {
+        groupId,
+        total: 1,
+        item: {
+          id,
+          url,
+          title: 'Test Video',
+          uploader: 'Test Channel',
+          duration: 754,
+          thumbnail: sampleThumbnail,
+          audioCodecs: ['aac'],
+          formats: sampleFormats,
+          filesize: 123,
+          isLeader: true,
+        },
+      });
+    }, 300);
     return 'test-group';
+  },
+  media_download: (_cmd: string, args: InvokeArgs | undefined): string => {
+    const { groupId, items } = ensureInvokeArgsObject<{ groupId: string; items: { id: string }[] }>(args, 'media_download');
+    for (const { id } of items) {
+      void simulateDownload(groupId, id);
+    }
+    return groupId;
   },
   media_playlist_expand: (_cmd: string, args: InvokeArgs | undefined): string => {
     const { groupId, entries } = ensureInvokeArgsObject<{ groupId: string; entries: EntryItem[] }>(
@@ -38,6 +66,24 @@ export const mediaHandlers: Record<string, IPCHandler> = {
     return groupId;
   },
 };
+
+const sampleThumbnail = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+  + '<stop offset="0" stop-color="#d9d4c7"/><stop offset="1" stop-color="#8a8f98"/></linearGradient></defs>'
+  + '<rect width="320" height="180" fill="url(#g)"/></svg>',
+)}`;
+
+const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+async function simulateDownload(groupId: string, id: string): Promise<void> {
+  await emit('media_progress_stage', { id, groupId, stage: 'downloading' });
+  for (let percentage = 0; percentage <= 100; percentage += 10) {
+    await emit('media_progress', { id, groupId, category: 'video', percentage, speedBps: 4_200_000, etaSecs: 5 });
+    await wait(200);
+  }
+  await emit('media_destination', { id, groupId, destination: { path: '/Users/me/Downloads/Test Video.mp4', confidence: 1 } });
+  await emit('media_complete', { id, groupId });
+}
 
 const emitPlaylistLeader = async (id: string, url: string, groupId: string, total: number): Promise<string> => {
   const entries = Array.from({ length: total }, (_, index) => ({

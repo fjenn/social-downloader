@@ -78,14 +78,9 @@ describe('media store', () => {
     clearMocks();
   });
 
-  it('applies input filter overrides when dispatching media info fetches', async () => {
+  it('dispatches media info fetches without overrides', async () => {
     const settingsStore = useSettingsStore();
     Object.assign(settingsStore.settings, structuredClone(defaultSettings));
-    settingsStore.settings.inputFilters = {
-      ...settingsStore.settings.inputFilters,
-      minSize: { value: 50, unit: 'MB' },
-      dateFilter: { mode: 'after', value: '2026-06-01' },
-    };
 
     const calls: Array<Record<string, unknown>> = [];
     installTauriMock({
@@ -101,12 +96,7 @@ describe('media store', () => {
 
     expect(groupId).toBeTypeOf('string');
     expect(calls).toHaveLength(1);
-    expect(calls[0].overrides).toEqual({
-      inputFilters: {
-        minFilesize: '50M',
-        dateafter: '20260601',
-      },
-    });
+    expect(calls[0].overrides).toBeUndefined();
   });
 
   it('expands playlists with the selected subset and updates overrides', async () => {

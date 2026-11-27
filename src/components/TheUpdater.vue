@@ -1,5 +1,5 @@
 <template>
-  <div class="fixed bottom-30 right-0 z-40 pointer-events-none">
+  <div class="fixed bottom-0 right-0 z-40 pointer-events-none">
     <Transition
         appear
         enter-active-class="transition duration-250 ease-out"

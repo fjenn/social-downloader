@@ -1,120 +1,121 @@
 <template>
-  <form @submit.prevent="saveSettings">
-    <base-sub-nav>
-      <template #default>
-        <base-button-dropdown
-            placement="bottom"
-            align="end"
-            btnClass="btn-primary"
-            :mainDisabled="!hasChanges || isResetting"
-            :mainLoading="isSaving"
-            :caretAriaLabel="t('layout.footer.queue.more')"
-            caretClass="px-2"
-            mainType="submit"
-        >
-          <template #main>
-            {{ t('common.save') }}
-          </template>
+  <div class="max-w-xl mx-auto px-6 pt-6 pb-12">
+    <h1 class="text-2xl font-semibold tracking-[-0.03em] mb-6 px-1">{{ t('settings.title') }}</h1>
 
-          <li>
-            <button type="button" class="gap-2 text-nowrap" @click="resetSettings">
-              {{ t('settings.reset.label') }}
-            </button>
-          </li>
-        </base-button-dropdown>
-      </template>
-      <template v-slot:title>
-        <div role="tablist" class="tabs tabs-box flex gap-1">
-          <router-link exactActiveClass="tab-active" role="tab" :to="{ name: 'settings.downloads' }" class="tab">
-            {{ t('settings.tabs.downloads') }}
-          </router-link>
-          <router-link exactActiveClass="tab-active" role="tab" :to="{ name: 'settings.app' }" class="tab">
-            {{ t('settings.tabs.app') }}
-          </router-link>
-          <router-link exactActiveClass="tab-active" role="tab" :to="{ name: 'settings.network' }" class="tab">
-            {{ t('settings.tabs.network') }}
-          </router-link>
-          <router-link exactActiveClass="tab-active" role="tab" :to="{ name: 'settings.system' }" class="tab">
-            {{ t('settings.tabs.system') }}
-          </router-link>
-          <router-link exactActiveClass="tab-active" role="tab" :to="{ name: 'settings.about' }" class="tab">
-            {{ t('settings.tabs.about') }}
-          </router-link>
+    <div class="rounded-box bg-base-100 border border-base-300 divide-y divide-base-300">
+      <settings-row :label="t('settings.folder')" :hint="folderHint">
+        <button type="button" :class="pill" @click="chooseFolder">{{ t('settings.change') }}</button>
+      </settings-row>
+
+      <settings-row :label="t('settings.theme')">
+        <div class="inline-flex p-1 rounded-full bg-base-200" role="radiogroup" :aria-label="t('settings.theme')">
+          <button
+              v-for="option in themeOptions"
+              :key="option.value"
+              type="button"
+              role="radio"
+              class="h-7 px-3 rounded-full text-sm transition-colors"
+              :class="theme === option.value ? 'bg-base-100 text-base-content shadow-[0_1px_2px_rgba(0,0,0,0.08)]' : 'text-base-content/55 hover:text-base-content'"
+              :aria-checked="theme === option.value"
+              @click="setTheme(option.value)"
+          >
+            {{ option.label }}
+          </button>
         </div>
-      </template>
-    </base-sub-nav>
-    <section class="flex flex-col py-4 px-8">
-      <router-view v-slot="{ Component }">
-        <component :is="Component" v-model="draft" />
-      </router-view>
-    </section>
-  </form>
+      </settings-row>
+
+      <settings-row :label="t('settings.quality')">
+        <label for="max-quality" class="sr-only">{{ t('settings.quality') }}</label>
+        <select
+            id="max-quality"
+            class="select select-sm rounded-full w-32"
+            :value="qualityStore.maxHeight ?? 'best'"
+            @change="onQuality"
+        >
+          <option v-for="cap in qualityCaps" :key="cap ?? 'best'" :value="cap ?? 'best'">
+            {{ cap === null ? t('settings.best') : `${cap}p` }}
+          </option>
+        </select>
+      </settings-row>
+
+      <settings-row :label="t('settings.language')">
+        <label for="language" class="sr-only">{{ t('settings.language') }}</label>
+        <select id="language" v-model="language" class="select select-sm rounded-full w-44">
+          <option value="system">{{ t('settings.system') }}</option>
+          <option v-for="option in languageOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+        </select>
+      </settings-row>
+    </div>
+
+    <router-link
+        :to="{ name: 'about' }"
+        class="mt-4 flex items-center justify-between rounded-box bg-base-100 border border-base-300 min-h-14 px-5 hover:bg-base-100/60 transition-colors"
+    >
+      <span class="text-[15px]">{{ t('about.title', { name: BRAND.name }) }}</span>
+      <chevron-right-icon class="w-4 h-4 text-base-content/40"/>
+    </router-link>
+  </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, toRaw } from 'vue';
+import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
-import BaseSubNav from '../../components/base/BaseSubNav.vue';
+import { ChevronRightIcon } from '@heroicons/vue/24/outline';
+import SettingsRow from '../../components/settings/SettingsRow.vue';
 import { useSettingsStore } from '../../stores/settings';
 import { useToastStore } from '../../stores/toast';
-import { useTheme } from '../../composables/useTheme.ts';
-import { Settings } from '../../tauri/types/config.ts';
-import BaseButtonDropdown from '../../components/base/BaseButtonDropdown.vue';
+import { qualityCaps, QualityCap, useQualityStore } from '../../stores/quality';
+import { useTheme } from '../../composables/useTheme';
+import { open } from '@tauri-apps/plugin-dialog';
+import { availableLocales } from '../../i18n';
+import { languageOptionsLookup } from '../../helpers/subtitles/languages';
+import { LocaleOption, Theme } from '../../tauri/types/config';
+import { BRAND } from '../../brand';
 
+const { t } = useI18n();
 const settingsStore = useSettingsStore();
 const toastStore = useToastStore();
-const { setTheme } = useTheme();
-const { t } = useI18n();
+const qualityStore = useQualityStore();
+const { theme, setTheme } = useTheme();
 
-const draft = ref<Settings>(structuredClone<Settings>(toRaw(settingsStore.settings)));
+const pill = 'btn btn-sm h-8 min-h-0 px-4 rounded-full border-0 font-medium bg-base-content text-base-100 hover:bg-base-content/85';
 
-const isSaving = ref(false);
-const isResetting = ref(false);
-const hasChanges = computed(() => JSON.stringify(draft.value) !== JSON.stringify(settingsStore.settings));
+const folderHint = computed(() => settingsStore.settings.output.downloadDir ?? t('settings.defaultFolder'));
 
-const saveSettings = async () => {
-  isSaving.value = true;
-  await settingsStore.patch(draft.value);
-  if (draft.value.appearance.theme) {
-    setTheme(draft.value.appearance.theme);
-  }
-  isSaving.value = false;
-  toastStore.showToast(t('settings.toasts.saved'), { style: 'success' });
-};
+const themeOptions = computed<{ value: Theme; label: string }[]>(() => [
+  { value: 'system', label: t('settings.themes.system') },
+  { value: 'light', label: t('settings.themes.light') },
+  { value: 'dark', label: t('settings.themes.dark') },
+]);
 
-const resetSettings = async () => {
-  isResetting.value = true;
+const languageOptions = computed(() => Object.keys(availableLocales)
+  .map((code) => {
+    const language = languageOptionsLookup.get(code);
+    return { value: code, label: language?.nativeName || language?.englishName || code };
+  })
+  .sort((a, b) => a.label.localeCompare(b.label)));
+
+const language = computed<LocaleOption>({
+  get: () => settingsStore.settings.appearance.language,
+  set: value => void patch({ appearance: { language: value } }),
+});
+
+async function patch(partial: Parameters<typeof settingsStore.patch>[0]) {
   try {
-    const newSettings = await settingsStore.reset();
-    draft.value = structuredClone<Settings>(toRaw(newSettings));
-    if (newSettings.appearance.theme) {
-      setTheme(newSettings.appearance.theme);
-    }
-    toastStore.showToast(t('settings.toasts.reset'), { style: 'success' });
-  } finally {
-    isResetting.value = false;
+    await settingsStore.patch(partial);
+  } catch (e) {
+    console.error(e);
+    toastStore.showToast(t('settings.saveError'), { style: 'error' });
   }
-};
+}
+
+async function chooseFolder() {
+  const path = await open({ directory: true, multiple: false });
+  if (path) await patch({ output: { downloadDir: path } });
+}
+
+function onQuality(event: Event) {
+  const raw = (event.target as HTMLSelectElement).value;
+  qualityStore.setMaxHeight((raw === 'best' ? null : Number(raw)) as QualityCap);
+}
 </script>
-
-<style scoped>
-.tabs.tabs-box {
-  background-color: var(--color-base-200);
-  border-radius: var(--radius-box);
-}
-
-.tab {
-  color: var(--color-base-content);
-  border-radius: var(--radius-field);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.tab:hover:not(.tab-active) {
-  background-color: var(--color-neutral);
-}
-
-.tab-active {
-  background-color: var(--color-neutral);
-  border: var(--border) solid var(--color-primary);
-}
-</style>

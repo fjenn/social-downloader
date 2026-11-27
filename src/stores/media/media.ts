@@ -14,8 +14,6 @@ import { Group } from '../../tauri/types/group.ts';
 import { notify, notifyGroup } from '../../tauri/notifications';
 import { NotificationKind } from '../../tauri/types/app';
 import { resolvePlaylistIndex } from '../../helpers/playlistNumbering';
-import { useWatchClipboardStore } from '../watchClipboard.ts';
-import { settingsToInputFilterOverride } from '../../helpers/inputFilters.ts';
 import {
   applyPlaylistSelectionToEntries,
   buildPlaylistItemsSpec,
@@ -41,7 +39,6 @@ export const useMediaStore = defineStore('media', () => {
   const sizeStore = useMediaSizeStore();
   const diagnosticsStore = useMediaDiagnosticsStore();
   const settingsStore = useSettingsStore();
-  const watchClipboardStore = useWatchClipboardStore();
   const pendingReadyGroups = new Map<string, PendingReadyGroup>();
 
   function resolvePendingReadyGroup(groupId: string, resolvedIds: string[]) {
@@ -199,9 +196,9 @@ export const useMediaStore = defineStore('media', () => {
     url: string,
     fromShortcut: boolean = false,
     skipPlaylistSelection: boolean = false,
+    groupId: string = uuidv4(),
   ) {
     const id = uuidv4();
-    const groupId = uuidv4();
 
     stateStore.setState(id, MediaState.fetching);
     const newGroup: Group = {
@@ -234,11 +231,6 @@ export const useMediaStore = defineStore('media', () => {
       },
     };
     groupStore.createGroup(newGroup);
-
-    const inputFiltersOverride = settingsToInputFilterOverride(settingsStore.settings);
-    if (inputFiltersOverride) {
-      optionsStore.setOverrides(groupId, { inputFilters: inputFiltersOverride });
-    }
 
     await invoke('media_info', {
       url,
@@ -318,7 +310,6 @@ export const useMediaStore = defineStore('media', () => {
     groupId: string,
     options: DownloadOptions,
   ) {
-    watchClipboardStore.disable();
     const group = groupStore.findGroupById(groupId);
     if (!group) return;
 
@@ -408,7 +399,6 @@ export const useMediaStore = defineStore('media', () => {
   }
 
   async function downloadAllGroups(fromShortcut: boolean = false) {
-    watchClipboardStore.disable();
     const group_ids = groupStore.groupOrder
       .filter(gid => stateStore.getGroupState(gid) === MediaState.configure);
 
@@ -477,6 +467,7 @@ export const useMediaStore = defineStore('media', () => {
     dispatchMediaInfoFetch,
     expandPlaylistGroup,
     rejectPendingReadyGroup,
+    waitForGroupReady,
     addAndDownload,
     addUrlBatch,
     addUrlBatchAndDownload,
