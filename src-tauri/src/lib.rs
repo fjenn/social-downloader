@@ -8,8 +8,8 @@ mod parsers;
 mod paths;
 mod runners;
 mod scheduling;
+mod snapchat;
 mod state;
-mod stronghold;
 mod tray;
 mod window;
 
@@ -27,12 +27,9 @@ use crate::state::config::ConfigHandle;
 use crate::state::preferences::PreferencesHandle;
 use crate::tray::{create_tray, TrayState};
 use crate::window::{restore_main_window, setup_close_behaviour, track_main_window};
-use sentry::ClientInitGuard;
 use std::sync::{Arc, Mutex as StdMutex};
-use stronghold::stronghold_state;
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-use tokio::sync::Mutex;
 use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::{fmt, prelude::*};
 
@@ -53,11 +50,9 @@ pub fn run() {
   let app = tauri::Builder::default()
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_autostart::Builder::new().build())
-    .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_store::Builder::new().build())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_clipboard_manager::init())
-    .plugin(tauri_plugin_keyring::init())
     .plugin(tauri_plugin_shell::init())
     .plugin(tauri_plugin_opener::init())
     .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -70,17 +65,6 @@ pub fn run() {
     }))
     .setup(|app| {
       let handle = app.handle();
-
-      let sentry_client = sentry::init((
-        "https://e5ff83f3c84f397db516955ec278c4c6@o762792.ingest.us.sentry.io/4510256640884736",
-        sentry::ClientOptions {
-          traces_sample_rate: 0.05,
-          sample_rate: 0.25,
-          release: sentry::release_name!(),
-          ..sentry::ClientOptions::default()
-        },
-      ));
-      handle.manage::<ClientInitGuard>(sentry_client);
 
       init_tracing();
 
@@ -116,9 +100,6 @@ pub fn run() {
       // setup autostart
       init_autostart(handle);
 
-      // manage update store
-      handle.manage(Mutex::new(UpdateStore::default()));
-
       // manage log store
       handle.manage(LogStoreState::new());
 
@@ -138,19 +119,6 @@ pub fn run() {
       // setup binaries
       handle.manage(BinariesState::default());
       handle.manage(BinariesManager::new(handle));
-
-      // set up stronghold
-      let app_path = path_handle.app_dir();
-      let stronghold_path = app_path.join("vault.hold");
-
-      handle.manage(stronghold_state::StrongholdState::new(stronghold_path));
-
-      // async init stronghold
-      #[cfg(not(all(target_os = "macos", debug_assertions)))]
-      {
-        let state_ref = handle.state::<stronghold_state::StrongholdState>();
-        stronghold_state::init_on_startup(handle, &state_ref);
-      }
 
       // configure app menu
       setup_menu(handle);
@@ -235,7 +203,6 @@ fn create_main_window(app: &AppHandle, paths: &PathsManager) -> tauri::Result<()
 pub fn init_tracing() {
   let fmt_layer = fmt::layer().with_filter(
     Targets::new()
-      .with_target("tauri_plugin_updater", LevelFilter::OFF)
       .with_target(
         "tao::platform_impl::platform::event_loop::runner",
         LevelFilter::OFF,
@@ -245,16 +212,7 @@ pub fn init_tracing() {
       .with_default(tracing_levels()),
   );
 
-  let sentry_layer = sentry::integrations::tracing::layer().with_filter(
-    Targets::new()
-      .with_target("tauri_plugin_updater", LevelFilter::OFF)
-      .with_default(tracing_levels()),
-  );
-
-  tracing_subscriber::registry()
-    .with(fmt_layer)
-    .with(sentry_layer)
-    .init();
+  tracing_subscriber::registry().with(fmt_layer).init();
 }
 
 pub fn init_autostart(app: &AppHandle) {

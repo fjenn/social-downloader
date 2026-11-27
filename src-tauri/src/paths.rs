@@ -62,14 +62,20 @@ impl PathsManager {
     }
   }
 
+  // Read again by the self-updater once it returns (see commands/legacy_stubs.rs).
+  #[allow(dead_code)]
   pub fn is_microsoft_store_app(&self) -> bool {
     self.is_microsoft_store_app
   }
 
+  // Read again by the self-updater once it returns (see commands/legacy_stubs.rs).
+  #[allow(dead_code)]
   pub fn is_portable_app(&self) -> bool {
     self.is_portable_app
   }
 
+  // Read again by the self-updater once it returns (see commands/legacy_stubs.rs).
+  #[allow(dead_code)]
   pub fn is_snap_app(&self) -> bool {
     self.is_snap_app
   }

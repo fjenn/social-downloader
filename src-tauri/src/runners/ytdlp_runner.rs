@@ -10,9 +10,8 @@ use crate::runners::ytdlp_args::{
 use crate::runners::ytdlp_process::{
   configure_command, kill_platform_process, platform_process_from_child, PlatformProcess,
 };
-use crate::state::config_models::{AuthSettings, Config, SponsorBlockSettings, SubtitleSettings};
+use crate::state::config_models::{Config, SponsorBlockSettings, SubtitleSettings};
 use crate::state::preferences_models::Preferences;
-use crate::stronghold::stronghold_state::{AuthSecrets, StrongholdState};
 use crate::{SharedConfig, SharedPreferences};
 use std::collections::{HashMap, HashSet};
 use std::io::{BufReader, Read};
@@ -49,30 +48,68 @@ pub struct YtdlpChild {
   platform: PlatformProcess,
 }
 
-pub struct YtdlpRunner<'a> {
-  app: &'a AppHandle,
+pub struct YtdlpRunner {
   cfg: Arc<Config>,
   prefs: Arc<Preferences>,
   args: Vec<String>,
   bin_dir: PathBuf,
+  fallback_download_dir: PathBuf,
 }
 
-impl<'a> YtdlpRunner<'a> {
-  pub fn new(app: &'a AppHandle) -> Self {
+impl YtdlpRunner {
+  pub fn new(app: &AppHandle) -> Self {
     let paths_manager = app.state::<PathsManager>();
     let bin_dir = paths_manager.bin_dir().clone();
-    let args = vec!["--encoding".into(), "utf-8".into()];
-    let cfg_handle = app.state::<SharedConfig>();
-    let cfg = cfg_handle.load();
-    let prefs_handle = app.state::<SharedPreferences>();
-    let prefs = prefs_handle.load();
+    let cfg = app.state::<SharedConfig>().load();
+    let prefs = app.state::<SharedPreferences>().load();
+    let fallback_download_dir = app
+      .path()
+      .download_dir()
+      .unwrap_or_else(|_| std::env::current_dir().expect("couldn’t get current dir"));
 
-    Self {
-      app,
+    Self::from_parts(cfg, prefs, bin_dir, fallback_download_dir)
+  }
+
+  /// Builds a runner without a Tauri app, e.g. for tests and dev tooling.
+  pub fn from_parts(
+    cfg: Arc<Config>,
+    prefs: Arc<Preferences>,
+    bin_dir: PathBuf,
+    fallback_download_dir: PathBuf,
+  ) -> Self {
+    let mut runner = Self {
       cfg,
       prefs,
-      args,
+      args: vec!["--encoding".into(), "utf-8".into()],
       bin_dir,
+      fallback_download_dir,
+    };
+    runner.push_bundled_tool_args();
+    runner
+  }
+
+  /// Points yt-dlp at the bundled ffmpeg and deno explicitly. Deno is the JS
+  /// runtime yt-dlp needs for YouTube's player challenges; without it some
+  /// YouTube formats go missing. When a tool is absent from the bin dir we
+  /// leave yt-dlp's own lookup (PATH) in charge.
+  fn push_bundled_tool_args(&mut self) {
+    let exe = |name: &str| {
+      let file = if cfg!(windows) {
+        format!("{name}.exe")
+      } else {
+        name.to_string()
+      };
+      let path = self.bin_dir.join(file);
+      path.is_file().then_some(path)
+    };
+
+    if let Some(deno) = exe("deno") {
+      self.args.push("--js-runtimes".into());
+      self.args.push(format!("deno:{}", deno.display()));
+    }
+    if exe("ffmpeg").is_some() {
+      self.args.push("--ffmpeg-location".into());
+      self.args.push(self.bin_dir.display().to_string());
     }
   }
 
@@ -114,33 +151,6 @@ impl<'a> YtdlpRunner<'a> {
       self.args.push("--extractor-args".into());
       self.args.push(extractor_args);
     }
-
-    self
-  }
-
-  pub fn with_auth_args(mut self, overrides: Option<&DownloadOverrides>) -> Self {
-    let auth_overrides = overrides.and_then(|value| value.auth.as_ref());
-    let auth_settings: AuthSettings = resolve_with_patch(&self.cfg.auth, auth_overrides);
-    if auth_settings.cookie_browser != "none" {
-      self.args.extend_from_slice(&[
-        "--cookies-from-browser".into(),
-        auth_settings.cookie_browser,
-      ]);
-    }
-    if let Some(cookie_file) = auth_settings.cookie_file {
-      self
-        .args
-        .extend_from_slice(&["--cookies".into(), cookie_file]);
-    }
-
-    let mut effective_auth_secrets = AuthSecrets::default();
-    if let Some(sh_state) = self.app.try_state::<StrongholdState>() {
-      if let Ok(secrets) = sh_state.load_auth_secrets() {
-        effective_auth_secrets = secrets;
-      }
-    }
-    let effective_auth_secrets = resolve_with_patch(&effective_auth_secrets, auth_overrides);
-    self.apply_auth_secrets(effective_auth_secrets);
 
     self
   }
@@ -257,17 +267,12 @@ impl<'a> YtdlpRunner<'a> {
       &self.cfg.output,
       overrides.and_then(|value| value.output.as_ref()),
     );
-    let fallback_dir = self
-      .app
-      .path()
-      .download_dir()
-      .unwrap_or_else(|_| std::env::current_dir().expect("couldn’t get current dir"));
     self.args.extend(build_location_args(
       track_type,
       template_context,
       &output_settings,
       &self.prefs.paths,
-      fallback_dir,
+      self.fallback_download_dir.clone(),
     ));
     self
   }
@@ -357,32 +362,19 @@ impl<'a> YtdlpRunner<'a> {
     let separator = if cfg!(windows) { ';' } else { ':' };
     let path_env = std::env::var("PATH").unwrap_or_default();
     let new_path = format!("{}{}{}", self.bin_dir.display(), separator, path_env);
-    let mut command = Command::new("yt-dlp");
+    let bundled = self.bin_dir.join(if cfg!(windows) {
+      "yt-dlp.exe"
+    } else {
+      "yt-dlp"
+    });
+    let program = if bundled.is_file() {
+      bundled.into_os_string()
+    } else {
+      "yt-dlp".into()
+    };
+    let mut command = Command::new(program);
     command.args(&self.args).env("PATH", new_path);
     command
-  }
-
-  fn apply_auth_secrets(&mut self, s: AuthSecrets) {
-    if let Some(u) = s.username {
-      self.args.push("--username".into());
-      self.args.push(u);
-    }
-    if let Some(p) = s.password {
-      self.args.push("--password".into());
-      self.args.push(p);
-    }
-    if let Some(vp) = s.video_password {
-      self.args.push("--video-password".into());
-      self.args.push(vp);
-    }
-    if let Some(token) = s.bearer_token {
-      self.args.push("--add-header".into());
-      self.args.push(format!("Authorization:Bearer {token}"));
-    }
-    for h in s.headers {
-      self.args.push("--add-header".into());
-      self.args.push(h);
-    }
   }
 }
 

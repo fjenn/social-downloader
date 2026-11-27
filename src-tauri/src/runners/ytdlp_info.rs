@@ -55,7 +55,6 @@ pub async fn run_ytdlp_info_fetch(
     )
     .with_input_args(overrides.as_ref())
     .with_input_filter_args(overrides.as_ref())
-    .with_auth_args(overrides.as_ref())
     .with_network_args(overrides.as_ref())
     .with_args(["-J", "--flat-playlist"])
     .with_url(url);
