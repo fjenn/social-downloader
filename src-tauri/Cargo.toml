@@ -1,9 +1,9 @@
 [package]
-name = "open-video-downloader"
+name = "snag"
 version = "3.2.1"
-description = "Download videos from all over the web."
+description = "Save videos from the web. Free and open source."
 license = "AGPL-3.0-or-later"
-authors = ["Jelle Glebbeek"]
+authors = ["opena.tech", "Jelle Glebbeek (Open Video Downloader)"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -12,7 +12,7 @@ edition = "2021"
 # The `_lib` suffix may seem redundant, but it is necessary
 # to make the lib name unique and wouldn't conflict with the bin name.
 # This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
-name = "open_video_downloader_lib"
+name = "snag_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

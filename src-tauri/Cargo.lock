@@ -3037,48 +3037,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "open-video-downloader"
-version = "3.2.1"
-dependencies = [
- "arc-swap",
- "base64 0.22.1",
- "bzip2",
- "ed25519-dalek",
- "fs_extra",
- "futures",
- "hex",
- "include_dir",
- "indexmap 2.14.0",
- "libc",
- "notify-rust",
- "regex",
- "reqwest",
- "serde",
- "serde_json",
- "sha2 0.11.0",
- "shlex",
- "sys-locale",
- "tar",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-clipboard-manager",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tauri-plugin-shell",
- "tauri-plugin-single-instance",
- "tauri-plugin-store",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "uuid",
- "windows-sys 0.61.2",
- "zip",
-]
-
-[[package]]
 name = "openssl-probe"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4317,6 +4275,48 @@ name = "smallvec"
 version = "1.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
+
+[[package]]
+name = "snag"
+version = "3.2.1"
+dependencies = [
+ "arc-swap",
+ "base64 0.22.1",
+ "bzip2",
+ "ed25519-dalek",
+ "fs_extra",
+ "futures",
+ "hex",
+ "include_dir",
+ "indexmap 2.14.0",
+ "libc",
+ "notify-rust",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.11.0",
+ "shlex",
+ "sys-locale",
+ "tar",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-clipboard-manager",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tauri-plugin-shell",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-store",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "windows-sys 0.61.2",
+ "zip",
+]
 
 [[package]]
 name = "socket2"

@@ -34,7 +34,7 @@ async function main() {
   const externalTools = await generateExternalToolsSection();
 
   const content = [
-    'Open Video Downloader – Third-Party Licenses',
+    'Snag – Third-Party Licenses',
     '===========================================',
     '',
     externalTools,

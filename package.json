@@ -3,10 +3,6 @@
   "version": "3.2.1",
   "license": "AGPL-3.0-or-later",
   "type": "module",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/jely2002/youtube-dl-gui.git"
-  },
   "scripts": {
     "dev": "cross-env DEV=true vite",
     "build": "npm run build:app && npm run build:isolation",
