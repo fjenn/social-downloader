@@ -1,18 +1,31 @@
 import { computed, onMounted, onBeforeUnmount, watchEffect, ref } from 'vue';
 import { useSettingsStore } from '../stores/settings';
 import { Theme } from '../tauri/types/config';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+
+/** Keeps the native title bar (traffic lights) in step with the page theme. */
+function syncWindowTheme(t: 'light' | 'dark' | null) {
+  if (typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window) || __E2E__) return;
+  try {
+    getCurrentWindow().setTheme(t).catch(() => undefined);
+  } catch {
+    // not running inside Tauri
+  }
+}
 
 export function applyTheme(t: 'light' | 'dark') {
   if (typeof document === 'undefined') return;
   document.body.setAttribute('data-theme', t);
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.setAttribute('content', t);
+  syncWindowTheme(t);
 }
 
 function removeTheme() {
   document.body.removeAttribute('data-theme');
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) meta.removeAttribute('content');
+  syncWindowTheme(null);
 }
 
 export function useTheme() {

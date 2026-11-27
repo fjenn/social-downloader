@@ -41,6 +41,9 @@ const allowedCommands: Set<string> = new Set([
     'plugin:window|set_badge_count',
     'plugin:window|set_progress_bar',
     'plugin:window|request_user_attention',
+    'plugin:window|start_dragging',
+    'plugin:window|internal_toggle_maximize',
+    'plugin:window|set_theme',
     'plugin:notification|is_permission_granted',
 ]);
 

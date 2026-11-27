@@ -29,6 +29,8 @@
     "clipboard-manager:allow-read-text",
     "core:window:allow-set-progress-bar",
     "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-set-theme",
     "core:window:allow-set-badge-count",
     "core:window:allow-request-user-attention",
     "dialog:default",
