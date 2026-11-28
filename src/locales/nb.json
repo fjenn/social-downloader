@@ -226,10 +226,8 @@
     "title": "Støttede nettsteder",
     "count": "{n} nettsteder",
     "search": "Søk etter nettsteder",
-    "showAdult": "Vis voksennettsteder",
     "empty": "Ingen treff.",
     "close": "Lukk",
-    "supported": "Støttet nettsted",
     "poweredBy": "Ingen konto nødvendig"
   }
 }

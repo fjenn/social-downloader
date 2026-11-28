@@ -226,10 +226,8 @@
     "title": "Sitios compatibles",
     "count": "{n} sitios",
     "search": "Buscar sitios",
-    "showAdult": "Mostrar sitios para adultos",
     "empty": "No hay sitios que coincidan.",
     "close": "Cerrar",
-    "supported": "Sitio compatible",
     "poweredBy": "Sin necesidad de cuenta"
   }
 }

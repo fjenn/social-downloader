@@ -226,10 +226,8 @@
     "title": "Sites suportados",
     "count": "{n} sites",
     "search": "Pesquisar sites",
-    "showAdult": "Mostrar sites para adultos",
     "empty": "Nenhum site encontrado.",
     "close": "Fechar",
-    "supported": "Site suportado",
     "poweredBy": "Não é preciso conta"
   }
 }

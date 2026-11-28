@@ -226,10 +226,8 @@
     "title": "支援的網站",
     "count": "{n} 個網站",
     "search": "搜尋網站",
-    "showAdult": "顯示成人網站",
     "empty": "沒有符合的網站。",
     "close": "關閉",
-    "supported": "支援的網站",
     "poweredBy": "不需要帳號"
   }
 }

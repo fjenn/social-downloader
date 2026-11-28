@@ -30,3 +30,5 @@ licenses/*
 # Tests
 test-results/
 coverage/
+# Favicon fetch cache (scripts/fetch-favicons.ts)
+.cache

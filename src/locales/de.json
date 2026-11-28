@@ -226,10 +226,8 @@
     "title": "Unterstützte Seiten",
     "count": "{n} Seiten",
     "search": "Seiten suchen",
-    "showAdult": "Seiten für Erwachsene anzeigen",
     "empty": "Keine passenden Seiten.",
     "close": "Schließen",
-    "supported": "Unterstützte Seite",
     "poweredBy": "Kein Konto nötig"
   }
 }

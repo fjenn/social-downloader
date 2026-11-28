@@ -226,10 +226,8 @@
     "title": "Ondersteunde sites",
     "count": "{n} sites",
     "search": "Sites zoeken",
-    "showAdult": "Sites voor volwassenen tonen",
     "empty": "Geen sites gevonden.",
     "close": "Sluiten",
-    "supported": "Ondersteunde site",
     "poweredBy": "Geen account nodig"
   }
 }

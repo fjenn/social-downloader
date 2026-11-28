@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkLink, detectPlatform, genericSite, platforms, sites } from '../../src/helpers/platforms';
+import { checkLink, detectPlatform, platforms, sites } from '../../src/helpers/platforms';
 
 describe('platform detection', () => {
   it.each([
@@ -61,15 +61,21 @@ describe('other supported sites', () => {
     expect(detectPlatform('https://www.dailymotion.com/video/x8abc')?.name).toBe('Dailymotion');
   });
 
-  it('falls back to a globe for sites without a brand icon', () => {
-    const site = detectPlatform('https://streamable.com/abc');
-    expect(site?.name).toBe('Streamable');
-    expect(site?.icon).toBe('');
+  it('bundles favicons for most sites, never for the main platforms', () => {
+    const withFavicon = sites.filter(site => site.favicon);
+    expect(withFavicon.length / sites.length).toBeGreaterThan(0.6);
+    expect(new Set(withFavicon.map(site => site.favicon!.index)).size).toBe(withFavicon.length);
+    expect(platforms.every(platform => !platform.favicon)).toBe(true);
   });
 
-  it('hides the brand of adult sites but still recognises them', () => {
+  it('falls back to a globe for sites without a favicon or brand icon', () => {
+    const plain = sites.find(site => !site.favicon && !site.icon);
+    expect(plain).toBeDefined();
+  });
+
+  it('treats adult sites like any other site', () => {
     expect(sites.some(site => site.adult)).toBe(true);
-    expect(detectPlatform('https://www.pornhub.com/view_video.php?viewkey=x')).toBe(genericSite);
+    expect(detectPlatform('https://www.pornhub.com/view_video.php?viewkey=x')?.name).toBe('PornHub');
   });
 
   it('keeps the main platforms first and excludes login-only sites', () => {

@@ -42,7 +42,7 @@ const props = defineProps<{ active?: string }>();
 const emit = defineEmits<{ select: [platform: MainPlatform]; more: [] }>();
 const { t, locale } = useI18n();
 
-/** The sheet lists non-adult sites by default; the chip promises exactly that many. */
-const moreCount = sites.filter(site => !site.adult).length;
+/** The sheet lists every other site; the chip promises exactly that many. */
+const moreCount = sites.length;
 const isOther = computed(() => !!props.active?.startsWith('site:'));
 </script>
