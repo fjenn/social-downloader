@@ -9,7 +9,7 @@ export type DownloadMode = 'video' | 'audio';
 export const qualityCaps = [null, 2160, 1440, 1080, 720, 480] as const;
 export type QualityCap = typeof qualityCaps[number];
 
-const STORAGE_KEY = 'snag.maxHeight';
+const STORAGE_KEY = 'socialdl.maxHeight';
 
 function readCap(): QualityCap {
   try {

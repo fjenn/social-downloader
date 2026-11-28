@@ -82,7 +82,7 @@ pub fn notify(
     let handle = Notification::new()
       .summary(title.as_str())
       .body(body.as_str())
-      .icon("snag")
+      .icon("social-downloader")
       .show()
       .map_err(|e| e.to_string())?;
 

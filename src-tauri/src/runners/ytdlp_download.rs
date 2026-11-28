@@ -105,7 +105,7 @@ pub async fn run_ytdlp_download(
   let mut blocked_retries = 0;
   let mut mkv_fallback = false;
   // yt-dlp writes each finished file's final path here for post-processing.
-  let paths_file = std::env::temp_dir().join(format!("snag-{}-paths.txt", entry.id));
+  let paths_file = std::env::temp_dir().join(format!("social-downloader-{}-paths.txt", entry.id));
   loop {
     let _ = std::fs::remove_file(&paths_file);
     let base = YtdlpRunner::new(&app).with_args([
@@ -541,7 +541,7 @@ mod written_files_tests {
 
   #[tokio::test]
   async fn removes_partial_files_only() {
-    let dir = std::env::temp_dir().join(format!("snag-leftovers-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("social-downloader-leftovers-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     for name in [
       "v.f1.mp4.part",

@@ -29,7 +29,7 @@ export interface Manifest {
 }
 
 const LAYOUT_ROOT = 'msix-layout';
-const APP_DIR = path.join(LAYOUT_ROOT, 'Snag');
+const APP_DIR = path.join(LAYOUT_ROOT, 'Social Downloader');
 const BIN_ROOT = path.join(APP_DIR, 'bin');
 
 function detectPlatformKey(): string {

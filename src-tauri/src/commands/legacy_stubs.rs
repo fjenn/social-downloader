@@ -1,6 +1,6 @@
 //! Harmless stand-ins for commands whose backends were removed.
 //!
-//! Snag ships without login/cookie storage (Stronghold) and without the
+//! Social Downloader ships without login/cookie storage (Stronghold) and without the
 //! upstream self-updater. The commands stay registered so an older frontend
 //! that still invokes them keeps working; they never store or fetch anything.
 //! Remove them once the frontend no longer calls them.
@@ -40,7 +40,7 @@ pub async fn stronghold_get(keys: Vec<String>) -> Result<HashMap<String, Option<
   Ok(keys.into_iter().map(|key| (key, None)).collect())
 }
 
-/// Accepts and discards writes: Snag keeps no credentials.
+/// Accepts and discards writes: Social Downloader keeps no credentials.
 #[tauri::command]
 pub async fn stronghold_set(entries: HashMap<String, Option<Vec<u8>>>) -> Result<(), String> {
   let _ = entries;
@@ -54,7 +54,7 @@ pub struct UpdateCheck {
   pub available_version: Option<String>,
 }
 
-// TODO(updater): re-enable the app self-updater once Snag has its own signing
+// TODO(updater): re-enable the app self-updater once Social Downloader has its own signing
 // key and release endpoint: add `tauri-plugin-updater` back, register it in
 // lib.rs, restore `updater:default` in capabilities/default.json and the
 // `plugins.updater` block (pubkey + endpoints) in tauri.conf.json, then replace

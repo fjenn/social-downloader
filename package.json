@@ -1,6 +1,6 @@
 {
-  "name": "snag",
-  "version": "3.2.1",
+  "name": "social-downloader",
+  "version": "1.0.0",
   "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {

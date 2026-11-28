@@ -46,7 +46,7 @@ jobs:
             case "$tag" in *-rc.*) prerelease=true ;; esac
           fi
           { echo "version=$version"; echo "tag=$tag"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
-          echo "Snag $version, tag '${tag:-<dry run>}', prerelease=$prerelease"
+          echo "Social Downloader $version, tag '${tag:-<dry run>}', prerelease=$prerelease"
 
   build:
     needs: meta
@@ -113,9 +113,9 @@ jobs:
           f=$(find src-tauri/target -path '*bundle*' -name '*.${{ matrix.ext }}' ! -name '*.sig' | head -1)
           [ -n "$f" ] || { echo "::error::no .${{ matrix.ext }} bundle found"; exit 1; }
           case "${{ matrix.name }}" in
-            mac-universal) out="Snag-$VERSION-mac-universal.dmg" ;;
-            windows-x64-setup) out="Snag-$VERSION-windows-x64-setup.exe" ;;
-            linux-x86_64) out="Snag-$VERSION-linux-x86_64.AppImage" ;;
+            mac-universal) out="Social-Downloader-$VERSION-mac-universal.dmg" ;;
+            windows-x64-setup) out="Social-Downloader-$VERSION-windows-x64-setup.exe" ;;
+            linux-x86_64) out="Social-Downloader-$VERSION-linux-x86_64.AppImage" ;;
           esac
           cp "$f" "out/$out"
           ls -la out
@@ -149,8 +149,8 @@ jobs:
       - name: Draft release
         run: |
           ls -la dl
-          (cd dl && sha256sum Snag-* > SHA256SUMS.txt)
-          flags=(--draft --title "Snag ${TAG#v}" --generate-notes)
+          (cd dl && sha256sum Social-Downloader-* > SHA256SUMS.txt)
+          flags=(--draft --title "Social Downloader ${TAG#v}" --generate-notes)
           [ "$PRERELEASE" = true ] && flags+=(--prerelease)
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" "${flags[@]}" dl/*
           echo "::notice::draft release $TAG ready: check it, then publish by hand"

@@ -4,9 +4,9 @@
 //! + `YtdlpRunner::spawn` + the progress parser), then ffprobe on the result.
 //!
 //! Ignored by default (network, ~100 MB of tools). Run with:
-//!   SNAG_LIVE_DIR=/some/scratch cargo test live_ -- --ignored --test-threads=4
+//!   SOCIAL_DL_LIVE_DIR=/some/scratch cargo test live_ -- --ignored --test-threads=4
 //! Run `live_00_install_binaries` first (or together; the others wait for it).
-//! Downloaded media is deleted after each check; delete SNAG_LIVE_DIR when done.
+//! Downloaded media is deleted after each check; delete SOCIAL_DL_LIVE_DIR when done.
 
 use crate::binaries::binaries_manager::BinariesManager;
 use crate::models::download::{
@@ -34,9 +34,9 @@ use std::time::Duration;
 const TOOLS: [&str; 4] = ["yt-dlp", "ffmpeg", "ffprobe", "deno"];
 
 fn live_dir() -> PathBuf {
-  std::env::var_os("SNAG_LIVE_DIR")
+  std::env::var_os("SOCIAL_DL_LIVE_DIR")
     .map(PathBuf::from)
-    .unwrap_or_else(|| std::env::temp_dir().join("snag-live"))
+    .unwrap_or_else(|| std::env::temp_dir().join("social-downloader-live"))
 }
 
 fn bin_dir() -> PathBuf {
@@ -322,7 +322,7 @@ async fn check(
     downloaded.last_percent,
   );
 
-  if std::env::var_os("SNAG_LIVE_KEEP").is_none() {
+  if std::env::var_os("SOCIAL_DL_LIVE_KEEP").is_none() {
     let _ = std::fs::remove_dir_all(&out_dir);
   }
 

@@ -27,11 +27,11 @@ const app = createApp(App);
 
 if (import.meta.env.DEV) {
   (globalThis as typeof globalThis & {
-    __SNAG_DEBUG__?: {
+    __SOCIAL_DL_DEBUG__?: {
       pinia: typeof pinia;
       getStore: (id: string) => unknown;
     };
-  }).__SNAG_DEBUG__ = {
+  }).__SOCIAL_DL_DEBUG__ = {
     pinia,
     getStore: (id: string) => (pinia as typeof pinia & { _s: Map<string, unknown> })._s.get(id),
   };

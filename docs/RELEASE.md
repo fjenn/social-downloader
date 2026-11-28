@@ -1,4 +1,4 @@
-# Releasing Snag
+# Releasing Social Downloader
 
 ## One-time setup
 1. Create the GitHub repo (owner approval), push `main`.
@@ -16,7 +16,7 @@
 ## Release
 Same with tag `vX.Y.Z` (must equal the conf version, else the run fails). Check the draft, publish it, mark it latest.
 
-Assets: `Snag-<ver>-mac-universal.dmg`, `Snag-<ver>-windows-x64-setup.exe`, `Snag-<ver>-linux-x86_64.AppImage` (`<ver>` includes `-rc.N`).
+Assets: `Social-Downloader-<ver>-mac-universal.dmg`, `Social-Downloader-<ver>-windows-x64-setup.exe`, `Social-Downloader-<ver>-linux-x86_64.AppImage` (`<ver>` includes `-rc.N`).
 
 Dry run: Actions, Release, Run workflow (no tag) builds artifacts only. `ci.yml` runs lint, vue-tsc, vitest, cargo fmt/clippy/test on PRs and `main`.
 

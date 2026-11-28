@@ -1,9 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Snag",
-  "mainBinaryName": "snag",
-  "version": "3.2.1",
-  "identifier": "tech.opena.snag",
+  "productName": "Social Downloader",
+  "mainBinaryName": "social-downloader",
+  "version": "1.0.0",
+  "identifier": "tech.opena.socialdownloader",
   "build": {
     "beforeDevCommand": "npm run build:isolation && npm run dev",
     "devUrl": "http://localhost:1420",
@@ -14,7 +14,7 @@
     "windows": [
       {
         "create": false,
-        "title": "Snag",
+        "title": "Social Downloader",
         "width": 760,
         "minWidth": 560,
         "height": 820,

@@ -34,7 +34,7 @@ async function main() {
   const externalTools = await generateExternalToolsSection();
 
   const content = [
-    'Snag – Third-Party Licenses',
+    'Social Downloader – Third-Party Licenses',
     '===========================================',
     '',
     externalTools,
