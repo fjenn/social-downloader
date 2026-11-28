@@ -23,7 +23,8 @@
       "unsupported": "{site} wird noch nicht unterstützt.",
       "clipboardEmpty": "Deine Zwischenablage ist leer.",
       "fetchFailed": "Unter diesem Link wurde kein Video gefunden."
-    }
+    },
+    "moreSites": "{n} weitere"
   },
   "preview": {
     "loading": "Wird gesucht…",
@@ -220,5 +221,15 @@
         "shortMessage": "Unbekannter Fehler"
       }
     }
+  },
+  "sites": {
+    "title": "Unterstützte Seiten",
+    "count": "{n} Seiten",
+    "search": "Seiten suchen",
+    "showAdult": "Seiten für Erwachsene anzeigen",
+    "empty": "Keine passenden Seiten.",
+    "close": "Schließen",
+    "supported": "Unterstützte Seite",
+    "poweredBy": "Kein Konto nötig"
   }
 }

@@ -23,7 +23,8 @@
       "unsupported": "{site} wordt nog niet ondersteund.",
       "clipboardEmpty": "Je klembord is leeg.",
       "fetchFailed": "Geen video gevonden op die link."
-    }
+    },
+    "moreSites": "nog {n}"
   },
   "preview": {
     "loading": "Opzoeken…",
@@ -220,5 +221,15 @@
         "shortMessage": "Onbekende fout"
       }
     }
+  },
+  "sites": {
+    "title": "Ondersteunde sites",
+    "count": "{n} sites",
+    "search": "Sites zoeken",
+    "showAdult": "Sites voor volwassenen tonen",
+    "empty": "Geen sites gevonden.",
+    "close": "Sluiten",
+    "supported": "Ondersteunde site",
+    "poweredBy": "Geen account nodig"
   }
 }

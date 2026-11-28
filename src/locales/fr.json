@@ -23,7 +23,8 @@
       "unsupported": "{site} n'est pas encore pris en charge.",
       "clipboardEmpty": "Votre presse-papiers est vide.",
       "fetchFailed": "Aucune vidéo trouvée à ce lien."
-    }
+    },
+    "moreSites": "{n} de plus"
   },
   "preview": {
     "loading": "Recherche…",
@@ -220,5 +221,15 @@
         "shortMessage": "Erreur inconnue"
       }
     }
+  },
+  "sites": {
+    "title": "Sites pris en charge",
+    "count": "{n} sites",
+    "search": "Rechercher un site",
+    "showAdult": "Afficher les sites pour adultes",
+    "empty": "Aucun site correspondant.",
+    "close": "Fermer",
+    "supported": "Site pris en charge",
+    "poweredBy": "Aucun compte requis"
   }
 }

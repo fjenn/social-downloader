@@ -23,7 +23,8 @@
       "unsupported": "{site} isn't supported yet.",
       "clipboardEmpty": "Your clipboard is empty.",
       "fetchFailed": "Couldn't find a video at that link."
-    }
+    },
+    "moreSites": "{n} more"
   },
   "preview": {
     "loading": "Looking it up…",
@@ -220,5 +221,15 @@
         "shortMessage": "Unknown error"
       }
     }
+  },
+  "sites": {
+    "title": "Supported sites",
+    "count": "{n} sites",
+    "search": "Search sites",
+    "showAdult": "Show adult sites",
+    "empty": "No matching sites.",
+    "close": "Close",
+    "supported": "Supported site",
+    "poweredBy": "No account needed"
   }
 }

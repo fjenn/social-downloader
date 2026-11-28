@@ -23,7 +23,8 @@
       "unsupported": "{site} non è ancora supportato.",
       "clipboardEmpty": "Gli appunti sono vuoti.",
       "fetchFailed": "Nessun video trovato a quel link."
-    }
+    },
+    "moreSites": "altri {n}"
   },
   "preview": {
     "loading": "Ricerca…",
@@ -220,5 +221,15 @@
         "shortMessage": "Errore sconosciuto"
       }
     }
+  },
+  "sites": {
+    "title": "Siti supportati",
+    "count": "{n} siti",
+    "search": "Cerca siti",
+    "showAdult": "Mostra siti per adulti",
+    "empty": "Nessun sito corrispondente.",
+    "close": "Chiudi",
+    "supported": "Sito supportato",
+    "poweredBy": "Nessun account richiesto"
   }
 }

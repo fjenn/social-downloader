@@ -23,7 +23,8 @@
       "unsupported": "尚未支援 {site}。",
       "clipboardEmpty": "剪貼簿是空的。",
       "fetchFailed": "在該連結找不到影片。"
-    }
+    },
+    "moreSites": "還有 {n} 個"
   },
   "preview": {
     "loading": "查詢中…",
@@ -220,5 +221,15 @@
         "shortMessage": "未知錯誤"
       }
     }
+  },
+  "sites": {
+    "title": "支援的網站",
+    "count": "{n} 個網站",
+    "search": "搜尋網站",
+    "showAdult": "顯示成人網站",
+    "empty": "沒有符合的網站。",
+    "close": "關閉",
+    "supported": "支援的網站",
+    "poweredBy": "不需要帳號"
   }
 }

@@ -23,7 +23,8 @@
       "unsupported": "{site} ainda não é compatível.",
       "clipboardEmpty": "Sua área de transferência está vazia.",
       "fetchFailed": "Nenhum vídeo encontrado nesse link."
-    }
+    },
+    "moreSites": "mais {n}"
   },
   "preview": {
     "loading": "Buscando…",
@@ -220,5 +221,15 @@
         "shortMessage": "Erro desconhecido"
       }
     }
+  },
+  "sites": {
+    "title": "Sites compatíveis",
+    "count": "{n} sites",
+    "search": "Buscar sites",
+    "showAdult": "Mostrar sites adultos",
+    "empty": "Nenhum site encontrado.",
+    "close": "Fechar",
+    "supported": "Site compatível",
+    "poweredBy": "Não precisa de conta"
   }
 }

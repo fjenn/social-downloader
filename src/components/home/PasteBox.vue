@@ -11,7 +11,7 @@
               :key="detected.id"
               :platform="detected"
               class="w-5 h-5"
-              :aria-label="detected.name"
+              :aria-label="detected.name || t('sites.supported')"
           />
           <link-icon v-else class="w-5 h-5 opacity-35"/>
         </Transition>

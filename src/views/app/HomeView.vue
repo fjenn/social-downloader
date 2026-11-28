@@ -12,7 +12,8 @@
           @submit="onSubmit"
           @detect="detected = $event?.id"
       />
-      <platform-chips :active="detected ?? chosen" @select="onChip"/>
+      <platform-chips :active="detected ?? chosen" @select="onChip" @more="sheetOpen = true"/>
+      <sites-sheet v-if="sheetOpen" @close="closeSheet"/>
     </section>
 
     <section v-if="showPreview && homeStore.previewGroup" class="w-full max-w-2xl mt-8">
@@ -66,11 +67,12 @@ import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PasteBox from '../../components/home/PasteBox.vue';
 import PlatformChips from '../../components/home/PlatformChips.vue';
+import SitesSheet from '../../components/home/SitesSheet.vue';
 import PreviewCard from '../../components/home/PreviewCard.vue';
 import DownloadRow from '../../components/home/DownloadRow.vue';
 import { useHomeStore } from '../../stores/home';
 import { MediaState, useMediaStateStore } from '../../stores/media/state';
-import { Platform, PlatformId } from '../../helpers/platforms';
+import { MainPlatform, PlatformId } from '../../helpers/platforms';
 import { useToastStore } from '../../stores/toast';
 
 const { t } = useI18n();
@@ -79,10 +81,11 @@ const stateStore = useMediaStateStore();
 const toastStore = useToastStore();
 
 const linkBox = ref<{ focus: () => void } | null>(null);
-const detected = ref<PlatformId>();
+const detected = ref<string>();
 const chosen = ref<PlatformId>();
 const placeholder = ref('');
 const submitting = ref(false);
+const sheetOpen = ref(false);
 
 const showPreview = computed(() => !!homeStore.previewGroupId);
 const isFetching = computed(() => submitting.value);
@@ -107,7 +110,12 @@ async function onSubmit(url: string) {
   }
 }
 
-function onChip(platform: Platform) {
+function closeSheet() {
+  sheetOpen.value = false;
+  linkBox.value?.focus();
+}
+
+function onChip(platform: MainPlatform) {
   chosen.value = chosen.value === platform.id ? undefined : platform.id;
   placeholder.value = chosen.value ? platform.example : '';
   linkBox.value?.focus();

@@ -617,3 +617,57 @@ async fn live_soundcloud_video_mode() {
   .await;
   assert_eq!(probe.acodec.as_deref(), Some("aac"));
 }
+
+// Sites outside the 12 home-screen chips (src/data/sites.json).
+
+#[tokio::test]
+#[ignore]
+async fn live_site_dailymotion() {
+  check(
+    "dailymotion",
+    "https://www.dailymotion.com/video/x5kesuj",
+    TrackType::Both,
+    Some(10),
+    720,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_site_streamable() {
+  check(
+    "streamable",
+    "https://streamable.com/dnd1",
+    TrackType::Both,
+    Some(10),
+    720,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_site_tumblr() {
+  check(
+    "tumblr",
+    "https://www.tumblr.com/shieldfoss/675519763813908480",
+    TrackType::Both,
+    None,
+    360,
+  )
+  .await;
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_site_ccc() {
+  check(
+    "ccc",
+    "https://media.ccc.de/v/39c3-schlechte-karten-it-sicherheit-im-jahr-null-der-epa-fur-alle",
+    TrackType::Both,
+    Some(10),
+    720,
+  )
+  .await;
+}

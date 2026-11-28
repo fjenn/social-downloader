@@ -25,3 +25,24 @@ test('it highlights the detected platform', async ({ page }) => {
   await page.fill('#link-input', 'https://vimeo.com/123');
   await expect(page.getByRole('button', { name: 'Vimeo' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('it lists every other supported site in a searchable sheet', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: /more$/ }).click();
+  const dialog = page.getByRole('dialog', { name: 'Supported sites' });
+  await expect(dialog).toBeVisible();
+  await page.getByPlaceholder('Search sites').fill('tumblr');
+  await expect(dialog.getByText('Tumblr', { exact: true })).toBeVisible();
+  await page.getByPlaceholder('Search sites').fill('pornhub');
+  await expect(dialog.getByText('No matching sites.')).toBeVisible();
+  await dialog.getByText('Show adult sites').click();
+  await expect(dialog.getByText('PornHub', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+});
+
+test('it recognises a non-chip site', async ({ page }) => {
+  await page.goto('/');
+  await page.fill('#link-input', 'https://www.dailymotion.com/video/x8abc');
+  await expect(page.getByLabel('Dailymotion')).toBeVisible();
+});

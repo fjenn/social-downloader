@@ -23,7 +23,8 @@
       "unsupported": "{site}은(는) 아직 지원되지 않아요.",
       "clipboardEmpty": "클립보드가 비어 있어요.",
       "fetchFailed": "이 링크에서 동영상을 찾지 못했어요."
-    }
+    },
+    "moreSites": "{n}개 더"
   },
   "preview": {
     "loading": "찾는 중…",
@@ -220,5 +221,15 @@
         "shortMessage": "알 수 없는 오류"
       }
     }
+  },
+  "sites": {
+    "title": "지원 사이트",
+    "count": "사이트 {n}개",
+    "search": "사이트 검색",
+    "showAdult": "성인 사이트 표시",
+    "empty": "일치하는 사이트가 없습니다.",
+    "close": "닫기",
+    "supported": "지원 사이트",
+    "poweredBy": "계정 필요 없음"
   }
 }

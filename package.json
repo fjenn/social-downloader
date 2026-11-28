@@ -25,7 +25,8 @@
     "licenses:npm": "license-checker-rseidelsohn --production --json --out licenses/licenses-npm.json",
     "licenses:rust": "cargo about generate --manifest-path=src-tauri/Cargo.toml --output-file licenses/licenses-rust.txt src-tauri/about.hbs",
     "licenses:gen": "node scripts/licenses.ts",
-    "licenses": "npm run licenses:npm && npm run licenses:rust && npm run licenses:gen"
+    "licenses": "npm run licenses:npm && npm run licenses:rust && npm run licenses:gen",
+    "sites:gen": "node scripts/gen-sites.ts"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",

@@ -23,7 +23,8 @@
       "unsupported": "{site} aún no es compatible.",
       "clipboardEmpty": "Tu portapapeles está vacío.",
       "fetchFailed": "No se encontró ningún vídeo en ese enlace."
-    }
+    },
+    "moreSites": "{n} más"
   },
   "preview": {
     "loading": "Buscando…",
@@ -220,5 +221,15 @@
         "shortMessage": "Error desconocido"
       }
     }
+  },
+  "sites": {
+    "title": "Sitios compatibles",
+    "count": "{n} sitios",
+    "search": "Buscar sitios",
+    "showAdult": "Mostrar sitios para adultos",
+    "empty": "No hay sitios que coincidan.",
+    "close": "Cerrar",
+    "supported": "Sitio compatible",
+    "poweredBy": "Sin necesidad de cuenta"
   }
 }
