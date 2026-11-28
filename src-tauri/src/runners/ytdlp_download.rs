@@ -15,6 +15,7 @@ use crate::runners::ytdlp_runner::{YtdlpCommandEvent, YtdlpRunner};
 use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::scheduling::group_state::subscribe_group;
 use crate::snapchat;
+use crate::tumblr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -46,8 +47,8 @@ impl fmt::Display for YtdlpDownloadError {
 
 impl std::error::Error for YtdlpDownloadError {}
 
-/// The yt-dlp invocation used to download one entry. Snapchat entries are
-/// resolved to their direct (no-watermark) media first.
+/// The yt-dlp invocation used to download one entry. Snapchat and Tumblr
+/// entries are resolved to their direct media first.
 pub async fn build_download_runner(
   runner: YtdlpRunner,
   entry: &DownloadEntry,
@@ -76,6 +77,15 @@ pub async fn build_download_runner(
       runner
         .with_args(snapchat::ytdlp_metadata_args(&media))
         .with_url(&snapchat::ytdlp_media_url(&media)),
+    );
+  }
+
+  if tumblr::is_tumblr_url(&entry.url) {
+    let video = tumblr::resolve_media(&entry.url).await?;
+    return Ok(
+      runner
+        .with_args(tumblr::ytdlp_metadata_args(&video))
+        .with_url(&video.media_url),
     );
   }
 
@@ -541,7 +551,10 @@ mod written_files_tests {
 
   #[tokio::test]
   async fn removes_partial_files_only() {
-    let dir = std::env::temp_dir().join(format!("social-downloader-leftovers-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+      "social-downloader-leftovers-{}",
+      std::process::id()
+    ));
     std::fs::create_dir_all(&dir).unwrap();
     for name in [
       "v.f1.mp4.part",

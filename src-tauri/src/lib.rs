@@ -13,6 +13,7 @@ mod scheduling;
 mod snapchat;
 mod state;
 mod tray;
+mod tumblr;
 mod window;
 
 use crate::binaries::binaries_manager::BinariesManager;

@@ -1,6 +1,6 @@
 //! Live end-to-end checks against real public URLs, through the same code the
 //! app runs: binaries install (signed manifest), metadata fetch
-//! (`build_info_runner` / Snapchat module), download (`build_download_runner`
+//! (`build_info_runner` / Snapchat and Tumblr modules), download (`build_download_runner`
 //! + `YtdlpRunner::spawn` + the progress parser), then ffprobe on the result.
 //!
 //! Ignored by default (network, ~100 MB of tools). Run with:
@@ -25,6 +25,7 @@ use crate::scheduling::download_pipeline::DownloadEntry;
 use crate::snapchat;
 use crate::state::config_models::Config;
 use crate::state::preferences_models::Preferences;
+use crate::tumblr;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -96,6 +97,20 @@ async fn fetch(url: &str, out_dir: &Path) -> Fetched {
       .expect("snapchat fetch");
     let ParsedMedia::Single(media) = parsed else {
       panic!("expected a single Snapchat video");
+    };
+    return Fetched {
+      media,
+      chosen_format: None,
+    };
+  }
+
+  if tumblr::post_ref(url).is_some() {
+    let tumblr::Resolved::Native(post) = tumblr::resolve(url).await.expect("tumblr fetch") else {
+      panic!("expected a Tumblr-hosted video");
+    };
+    let ParsedMedia::Single(media) = tumblr::parsed_media(&post, "live".into()).expect("parse")
+    else {
+      panic!("expected a single Tumblr video");
     };
     return Fetched {
       media,
@@ -649,14 +664,30 @@ async fn live_site_streamable() {
 #[tokio::test]
 #[ignore]
 async fn live_site_tumblr() {
-  check(
+  let (fetched, _) = check(
     "tumblr",
-    "https://www.tumblr.com/shieldfoss/675519763813908480",
+    "https://www.tumblr.com/maskofthedragon/626907179849564160/mona-talking-in-english",
     TrackType::Both,
     None,
-    360,
+    1080,
   )
   .await;
+  assert!(fetched.media.thumbnail.is_some(), "tumblr: no thumbnail");
+  assert!(fetched.media.duration.is_some(), "tumblr: no duration");
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_site_tumblr_subdomain() {
+  let (fetched, _) = check(
+    "tumblr_subdomain",
+    "https://tatianamaslanydaily.tumblr.com/post/54196191430/orphan-black-dvd-extra-behind-the-scenes",
+    TrackType::Both,
+    None,
+    720,
+  )
+  .await;
+  assert_eq!(fetched.media.duration, Some(127.0));
 }
 
 #[tokio::test]

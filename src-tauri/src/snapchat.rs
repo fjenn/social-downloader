@@ -475,6 +475,12 @@ pub fn ytdlp_media_url(media: &SnapMedia) -> String {
 
 /// yt-dlp args that put the real title and id on the generic download.
 pub fn ytdlp_metadata_args(media: &SnapMedia) -> Vec<String> {
+  replace_metadata_args(&media.title, &media.id)
+}
+
+/// `--replace-in-metadata` args that set `title` and `id` on a generic
+/// (direct media URL) download. Shared with the Tumblr module.
+pub fn replace_metadata_args(title: &str, id: &str) -> Vec<String> {
   let escape = |value: &str| {
     value
       .split_whitespace()
@@ -486,11 +492,11 @@ pub fn ytdlp_metadata_args(media: &SnapMedia) -> Vec<String> {
     "--replace-in-metadata".into(),
     "title".into(),
     "(?s).+".into(),
-    escape(&media.title),
+    escape(title),
     "--replace-in-metadata".into(),
     "id".into(),
     "(?s).+".into(),
-    escape(&media.id),
+    escape(id),
   ]
 }
 

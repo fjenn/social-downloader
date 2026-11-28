@@ -6,6 +6,7 @@ use crate::parsers::ytdlp_info::parse_ytdlp_info;
 use crate::runners::youtube;
 use crate::runners::ytdlp_runner::YtdlpRunner;
 use crate::snapchat;
+use crate::tumblr;
 use std::borrow::Cow;
 use std::fmt;
 use tauri::{AppHandle, Emitter, Manager};
@@ -81,6 +82,32 @@ pub async fn run_ytdlp_info_fetch(
       }
     };
   }
+
+  // yt-dlp can't read Tumblr posts logged out (#17914); posts that only embed
+  // another site continue below with that site's URL.
+  let tumblr_external;
+  let url = if tumblr::post_ref(url).is_some() {
+    match tumblr::resolve(url).await {
+      Ok(tumblr::Resolved::Native(post)) => {
+        return tumblr::parsed_media(&post, id.clone())
+          .map(Some)
+          .map_err(YtdlpInfoFetchError::ParseFailed);
+      }
+      Ok(tumblr::Resolved::External(external)) => {
+        tumblr_external = external;
+        tumblr_external.as_str()
+      }
+      Err(message) => {
+        let _ = app.emit(
+          "media_fatal",
+          MediaFatalPayload::with_exit(group_id, id, 1, message.clone()),
+        );
+        return Err(YtdlpInfoFetchError::RunnerFailed(message));
+      }
+    }
+  } else {
+    url
+  };
 
   let matcher = match DiagnosticMatcher::from_json(RULES_JSON) {
     Ok(m) => m,
