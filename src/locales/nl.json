@@ -40,7 +40,6 @@
   "downloads": {
     "title": "Downloads",
     "downloadAll": "Alles downloaden ({n})",
-    "clear": "Wissen",
     "fetching": "Laden…",
     "ready": "Klaar",
     "preparing": "Starten…",
@@ -55,7 +54,13 @@
     "resume": "Hervatten",
     "download": "Downloaden",
     "remove": "Verwijderen",
-    "cancel": "Annuleren"
+    "cancel": "Annuleren",
+    "newest": "Nieuwste eerst",
+    "oldest": "Oudste eerst",
+    "allPlatforms": "Alle platforms",
+    "missing": "Bestand verplaatst of verwijderd",
+    "empty": "Je downloads verschijnen hier.",
+    "open": "Openen"
   },
   "settings": {
     "title": "Instellingen",

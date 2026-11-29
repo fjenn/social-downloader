@@ -26,8 +26,8 @@
       />
     </section>
 
-    <section v-if="homeStore.listGroups.length > 0" class="w-full max-w-2xl mt-10">
-      <header class="flex items-center justify-between px-2 mb-1">
+    <section v-if="homeStore.listGroups.length > 0 || historyStore.entries.length > 0" class="w-full max-w-2xl mt-10">
+      <header class="flex items-center justify-between gap-2 px-2 mb-1">
         <h2 class="text-sm font-medium text-base-content/50">{{ t('downloads.title') }}</h2>
         <div class="flex items-center gap-1">
           <button
@@ -38,14 +38,7 @@
           >
             {{ t('downloads.downloadAll', { n: homeStore.readyGroups.length }) }}
           </button>
-          <button
-              v-if="hasFinished"
-              type="button"
-              class="text-sm px-3 h-8 rounded-full text-base-content/50 hover:text-base-content hover:bg-base-100 transition-colors"
-              @click="homeStore.clearFinished()"
-          >
-            {{ t('downloads.clear') }}
-          </button>
+          <history-controls v-if="historyStore.entries.length > 0" v-model="platformFilter" :platforms="historyPlatforms"/>
         </div>
       </header>
       <TransitionGroup tag="ul" name="row" class="flex flex-col">
@@ -57,27 +50,31 @@
             @retry="homeStore.retry(group.id)"
             @remove="homeStore.remove(group.id)"
         />
+        <history-row v-for="entry in visibleHistory" :key="`h-${entry.id}`" :entry="entry"/>
       </TransitionGroup>
     </section>
+    <p v-else-if="!homeStore.previewGroup" class="mt-10 text-sm text-base-content/40">{{ t('downloads.empty') }}</p>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import PasteBox from '../../components/home/PasteBox.vue';
 import PlatformChips from '../../components/home/PlatformChips.vue';
 import SitesSheet from '../../components/home/SitesSheet.vue';
 import PreviewCard from '../../components/home/PreviewCard.vue';
 import DownloadRow from '../../components/home/DownloadRow.vue';
+import HistoryRow from '../../components/home/HistoryRow.vue';
+import HistoryControls from '../../components/home/HistoryControls.vue';
 import { useHomeStore } from '../../stores/home';
-import { MediaState, useMediaStateStore } from '../../stores/media/state';
-import { MainPlatform, PlatformId } from '../../helpers/platforms';
+import { useHistoryStore } from '../../stores/history';
+import { detectPlatform, MainPlatform, Platform, PlatformId } from '../../helpers/platforms';
 import { useToastStore } from '../../stores/toast';
 
 const { t } = useI18n();
 const homeStore = useHomeStore();
-const stateStore = useMediaStateStore();
+const historyStore = useHistoryStore();
 const toastStore = useToastStore();
 
 const linkBox = ref<{ focus: () => void } | null>(null);
@@ -89,11 +86,33 @@ const sheetOpen = ref(false);
 
 const showPreview = computed(() => !!homeStore.previewGroupId);
 const isFetching = computed(() => submitting.value);
-const hasContent = computed(() => !!homeStore.previewGroup || homeStore.listGroups.length > 0);
-const hasFinished = computed(() => homeStore.listGroups.some((group) => {
-  const state = stateStore.getGroupState(group.id);
-  return state === MediaState.done || state === MediaState.error;
-}));
+const hasContent = computed(() => !!homeStore.previewGroup || homeStore.listGroups.length > 0
+  || historyStore.entries.length > 0);
+
+const platformFilter = ref('');
+const historyPlatforms = computed(() => {
+  const seen = new Map<string, Platform>();
+  for (const entry of historyStore.entries) {
+    const platform = detectPlatform(entry.url);
+    if (platform) seen.set(platform.id, platform);
+  }
+  return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+});
+const visibleHistory = computed(() => platformFilter.value
+  ? historyStore.sorted.filter(entry => detectPlatform(entry.url)?.id === platformFilter.value)
+  : historyStore.sorted);
+
+// Removing the last entry of the chosen platform falls back to all platforms.
+watch(historyPlatforms, (list) => {
+  if (platformFilter.value && !list.some(p => p.id === platformFilter.value)) platformFilter.value = '';
+});
+
+const checkFiles = () => void historyStore.checkFiles();
+onMounted(() => {
+  checkFiles();
+  window.addEventListener('focus', checkFiles);
+});
+onBeforeUnmount(() => window.removeEventListener('focus', checkFiles));
 
 async function onSubmit(url: string) {
   submitting.value = true;

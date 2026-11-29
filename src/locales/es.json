@@ -40,7 +40,6 @@
   "downloads": {
     "title": "Descargas",
     "downloadAll": "Descargar todo ({n})",
-    "clear": "Limpiar",
     "fetching": "Cargando…",
     "ready": "Listo",
     "preparing": "Iniciando…",
@@ -55,7 +54,13 @@
     "resume": "Reanudar",
     "download": "Descargar",
     "remove": "Quitar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "newest": "Más recientes",
+    "oldest": "Más antiguas",
+    "allPlatforms": "Todas las plataformas",
+    "missing": "Archivo movido o eliminado",
+    "empty": "Tus descargas aparecerán aquí.",
+    "open": "Abrir"
   },
   "settings": {
     "title": "Ajustes",

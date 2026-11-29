@@ -40,7 +40,6 @@
   "downloads": {
     "title": "Transferências",
     "downloadAll": "Transferir tudo ({n})",
-    "clear": "Limpar",
     "fetching": "A carregar…",
     "ready": "Pronto",
     "preparing": "A iniciar…",
@@ -55,7 +54,13 @@
     "resume": "Retomar",
     "download": "Transferir",
     "remove": "Remover",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "newest": "Mais recentes",
+    "oldest": "Mais antigos",
+    "allPlatforms": "Todas as plataformas",
+    "missing": "Ficheiro movido ou eliminado",
+    "empty": "As suas transferências aparecerão aqui.",
+    "open": "Abrir"
   },
   "settings": {
     "title": "Definições",

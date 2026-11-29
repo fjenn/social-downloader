@@ -40,7 +40,6 @@
   "downloads": {
     "title": "İndirilenler",
     "downloadAll": "Tümünü indir ({n})",
-    "clear": "Temizle",
     "fetching": "Yükleniyor…",
     "ready": "Hazır",
     "preparing": "Başlatılıyor…",
@@ -55,7 +54,13 @@
     "resume": "Devam et",
     "download": "İndir",
     "remove": "Kaldır",
-    "cancel": "İptal"
+    "cancel": "İptal",
+    "newest": "Önce en yeni",
+    "oldest": "Önce en eski",
+    "allPlatforms": "Tüm platformlar",
+    "missing": "Dosya taşındı veya silindi",
+    "empty": "İndirmeleriniz burada görünecek.",
+    "open": "Aç"
   },
   "settings": {
     "title": "Ayarlar",

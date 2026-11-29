@@ -40,7 +40,6 @@
   "downloads": {
     "title": "下載項目",
     "downloadAll": "全部下載（{n}）",
-    "clear": "清除",
     "fetching": "載入中…",
     "ready": "就緒",
     "preparing": "開始中…",
@@ -55,7 +54,13 @@
     "resume": "繼續",
     "download": "下載",
     "remove": "移除",
-    "cancel": "取消"
+    "cancel": "取消",
+    "newest": "最新優先",
+    "oldest": "最舊優先",
+    "allPlatforms": "所有平台",
+    "missing": "檔案已移動或刪除",
+    "empty": "你的下載項目會顯示在這裡。",
+    "open": "開啟"
   },
   "settings": {
     "title": "設定",

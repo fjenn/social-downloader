@@ -40,7 +40,6 @@
   "downloads": {
     "title": "Downloads",
     "downloadAll": "Download all ({n})",
-    "clear": "Clear",
     "fetching": "Loading…",
     "ready": "Ready",
     "preparing": "Starting…",
@@ -55,7 +54,13 @@
     "resume": "Resume",
     "download": "Download",
     "remove": "Remove",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "allPlatforms": "All platforms",
+    "missing": "File moved or deleted",
+    "empty": "Your downloads will show up here.",
+    "open": "Open"
   },
   "settings": {
     "title": "Settings",

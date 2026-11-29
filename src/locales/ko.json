@@ -40,7 +40,6 @@
   "downloads": {
     "title": "다운로드",
     "downloadAll": "모두 다운로드 ({n})",
-    "clear": "지우기",
     "fetching": "불러오는 중…",
     "ready": "준비됨",
     "preparing": "시작 중…",
@@ -55,7 +54,13 @@
     "resume": "계속",
     "download": "다운로드",
     "remove": "제거",
-    "cancel": "취소"
+    "cancel": "취소",
+    "newest": "최신순",
+    "oldest": "오래된순",
+    "allPlatforms": "모든 플랫폼",
+    "missing": "파일이 이동되었거나 삭제됨",
+    "empty": "다운로드한 항목이 여기에 표시됩니다.",
+    "open": "열기"
   },
   "settings": {
     "title": "설정",

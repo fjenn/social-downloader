@@ -1,16 +1,19 @@
 import { defineStore } from 'pinia';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useMediaStore } from './media/media';
 import { useMediaGroupStore } from './media/group';
 import { MediaState, useMediaStateStore } from './media/state';
 import { useMediaOptionsStore } from './media/options';
+import { useMediaDestinationStore } from './media/destination';
+import { useHistoryStore } from './history';
 import { DownloadMode, useQualityStore } from './quality';
 import { Group } from '../tauri/types/group';
 import { v4 as uuidv4 } from 'uuid';
 
 /**
  * One-screen flow: the link being previewed lives here; everything the user
- * has sent to download shows up in the list below it.
+ * has sent to download shows up in the list below it while it runs, then
+ * moves to the persisted history.
  */
 export const useHomeStore = defineStore('home', () => {
   const mediaStore = useMediaStore();
@@ -18,6 +21,8 @@ export const useHomeStore = defineStore('home', () => {
   const stateStore = useMediaStateStore();
   const optionsStore = useMediaOptionsStore();
   const qualityStore = useQualityStore();
+  const destinationStore = useMediaDestinationStore();
+  const historyStore = useHistoryStore();
 
   const previewGroupId = ref<string | null>(null);
 
@@ -30,7 +35,25 @@ export const useHomeStore = defineStore('home', () => {
   );
 
   const listGroups = computed(() =>
-    groupStore.orderedGroups.filter(group => group.id !== previewGroupId.value),
+    groupStore.orderedGroups.filter(group => group.id !== previewGroupId.value
+      && stateStore.getGroupState(group.id) !== MediaState.done),
+  );
+
+  watch(
+    () => groupStore.orderedGroups
+      .filter(group => stateStore.getGroupState(group.id) === MediaState.done)
+      .map(group => ({ group, path: destinationStore.getPrimaryDestination(group.id)?.path ?? '' })),
+    (done) => {
+      for (const { group, path } of done) {
+        historyStore.record({
+          id: group.id,
+          title: group.title ?? group.playlistTitle ?? group.url,
+          url: group.url,
+          thumbnail: group.thumbnail,
+          path,
+        });
+      }
+    },
   );
 
   const readyGroups = computed(() =>
@@ -94,15 +117,6 @@ export const useHomeStore = defineStore('home', () => {
     if (groupStore.findGroupById(groupId)) mediaStore.deleteGroup(groupId);
   }
 
-  function clearFinished() {
-    for (const group of [...listGroups.value]) {
-      const state = stateStore.getGroupState(group.id);
-      if (state === MediaState.done || state === MediaState.error) {
-        mediaStore.deleteGroup(group.id);
-      }
-    }
-  }
-
   return {
     previewGroupId,
     previewGroup,
@@ -115,6 +129,5 @@ export const useHomeStore = defineStore('home', () => {
     downloadReady,
     retry,
     remove,
-    clearFinished,
   };
 });

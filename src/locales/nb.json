@@ -40,7 +40,6 @@
   "downloads": {
     "title": "Nedlastinger",
     "downloadAll": "Last ned alle ({n})",
-    "clear": "Tøm",
     "fetching": "Laster…",
     "ready": "Klar",
     "preparing": "Starter…",
@@ -55,7 +54,13 @@
     "resume": "Fortsett",
     "download": "Last ned",
     "remove": "Fjern",
-    "cancel": "Avbryt"
+    "cancel": "Avbryt",
+    "newest": "Nyeste først",
+    "oldest": "Eldste først",
+    "allPlatforms": "Alle plattformer",
+    "missing": "Filen er flyttet eller slettet",
+    "empty": "Nedlastingene dine vises her.",
+    "open": "Åpne"
   },
   "settings": {
     "title": "Innstillinger",

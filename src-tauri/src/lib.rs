@@ -161,6 +161,7 @@ pub fn run() {
       stronghold_get,
       stronghold_set,
       get_platform,
+      path_exists,
       notify,
     ])
     .build(tauri::generate_context!())
