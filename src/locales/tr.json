@@ -103,12 +103,7 @@
     "skip": "Yine de devam et"
   },
   "updater": {
-    "available": "Güncelleme mevcut!",
-    "install": {
-      "title": "Güncellemeyi indir",
-      "subtitle": "Bu, uygulamayı yeniden başlatacaktır."
-    },
-    "downloading": "Güncelleme indiriliyor…"
+    "updated": "v{version} sürümüne güncellendi"
   },
   "errors": {
     "runner": {

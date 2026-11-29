@@ -103,12 +103,7 @@
     "skip": "仍要繼續"
   },
   "updater": {
-    "available": "有可用更新！",
-    "install": {
-      "title": "安裝更新",
-      "subtitle": "這將重新啟動應用程式。"
-    },
-    "downloading": "正在下載更新…"
+    "updated": "已更新至 v{version}"
   },
   "errors": {
     "runner": {

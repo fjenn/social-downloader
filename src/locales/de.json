@@ -103,12 +103,7 @@
     "skip": "Trotzdem fortfahren"
   },
   "updater": {
-    "available": "Update verfügbar!",
-    "install": {
-      "title": "Update installieren",
-      "subtitle": "Dadurch wird die App neu gestartet."
-    },
-    "downloading": "Update wird heruntergeladen…"
+    "updated": "Aktualisiert auf v{version}"
   },
   "errors": {
     "runner": {

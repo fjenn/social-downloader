@@ -7,11 +7,14 @@
 import TheToaster from './components/TheToaster.vue';
 import { useBinariesStore } from './stores/binaries';
 import { useRouter } from 'vue-router';
-import { useUpdaterStore } from './stores/updater';
+import { useToastStore } from './stores/toast';
+import { invoke } from '@tauri-apps/api/core';
+import { useI18n } from 'vue-i18n';
 
+const { t } = useI18n();
 const router = useRouter();
 const binariesStore = useBinariesStore();
-const updaterStore = useUpdaterStore();
+const toastStore = useToastStore();
 
 const checkTools = async () => {
   const toolsToEnsure = await binariesStore.check();
@@ -20,14 +23,18 @@ const checkTools = async () => {
   }
 };
 
-const checkUpdates = async () => {
+// Updates install silently in the background; after one, say so once.
+const showUpdateNotice = async () => {
   try {
-    await updaterStore.check();
+    const version = await invoke<string | null>('updater_take_notice');
+    if (version) {
+      toastStore.showToast(t('updater.updated', { version }), { style: 'subtle', duration: 5000 });
+    }
   } catch (e) {
-    console.warn('Unable to check for updates:', e);
+    console.warn('Unable to read the update notice:', e);
   }
 };
 
 checkTools().catch(console.error);
-void checkUpdates();
+void showUpdateNotice();
 </script>

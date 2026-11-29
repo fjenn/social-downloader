@@ -2,6 +2,7 @@ use crate::scheduling::concurrency::DynamicSemaphore;
 use crate::scheduling::group_state::{is_group_running, remove_group};
 use crate::scheduling::numbering::NumberingManager;
 use futures::Future;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::{collections::VecDeque, sync::Arc};
 use tauri::{AppHandle, Runtime};
 use tokio::sync::mpsc;
@@ -11,6 +12,32 @@ pub trait DispatchEntry: Clone + Send + Sync + 'static {
   fn group_key(&self) -> Option<&String>;
   fn set_numbering(&mut self, autonumber: u64, group_autonumber: Option<u64>);
 }
+
+/// Jobs that are queued or running across every dispatcher (fetches and downloads).
+static ACTIVE_JOBS: AtomicUsize = AtomicUsize::new(0);
+
+/// Number of queued or running jobs. The app updater only restarts the app when this is zero.
+pub fn active_jobs() -> usize {
+  ACTIVE_JOBS.load(Ordering::SeqCst)
+}
+
+/// Counts one queued or running job; dropping it (job finished or discarded) uncounts it.
+struct JobToken;
+
+impl JobToken {
+  fn new() -> Self {
+    ACTIVE_JOBS.fetch_add(1, Ordering::SeqCst);
+    Self
+  }
+}
+
+impl Drop for JobToken {
+  fn drop(&mut self) {
+    ACTIVE_JOBS.fetch_sub(1, Ordering::SeqCst);
+  }
+}
+
+type GroupQueue<Entry> = VecDeque<(String, VecDeque<(Entry, JobToken)>)>;
 
 #[derive(Clone)]
 pub enum DispatchRequest<Req> {
@@ -51,8 +78,8 @@ where
 
     tauri::async_runtime::spawn(async move {
       let mut numbering = NumberingManager::new();
-      let mut queues: VecDeque<(String, VecDeque<Entry>)> = VecDeque::new();
-      let mut pending_requeue: VecDeque<(String, VecDeque<Entry>)> = VecDeque::new();
+      let mut queues: GroupQueue<Entry> = VecDeque::new();
+      let mut pending_requeue: GroupQueue<Entry> = VecDeque::new();
       loop {
         while let Ok(req) = rx.try_recv() {
           match req {
@@ -71,7 +98,10 @@ where
                     entry.set_numbering(autonumber, group_autonumber);
                   }
 
-                  let q: VecDeque<Entry> = entries.into_iter().collect();
+                  let q: VecDeque<(Entry, JobToken)> = entries
+                    .into_iter()
+                    .map(|entry| (entry, JobToken::new()))
+                    .collect();
                   queues.push_back((gid, q));
                 }
               }
@@ -114,7 +144,7 @@ where
           }
 
           // Grab the entry that is going to be run.
-          let entry = q.pop_front().unwrap();
+          let (entry, token) = q.pop_front().unwrap();
 
           tracing::trace!(
             group_id = %group_id,
@@ -140,6 +170,7 @@ where
                 "Dispatcher: finished entry, releasing permit"
               );
               drop(permit);
+              drop(token);
             });
           }
 

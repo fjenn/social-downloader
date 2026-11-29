@@ -119,6 +119,11 @@ impl<R: Runtime> BinariesManager<R> {
     }
   }
 
+  /// Whether yt-dlp/ffmpeg/... are being installed or updated right now.
+  pub fn is_installing(&self) -> bool {
+    self.install_lock.try_lock().is_err()
+  }
+
   fn canonical_path(&self, tool: &str) -> Result<PathBuf, Error> {
     let base = &self.bin_dir;
     #[cfg(windows)]

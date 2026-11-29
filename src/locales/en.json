@@ -103,12 +103,7 @@
     "skip": "Continue anyway"
   },
   "updater": {
-    "available": "Update available!",
-    "install": {
-      "title": "Install update",
-      "subtitle": "This will restart the app."
-    },
-    "downloading": "Downloading update…"
+    "updated": "Updated to v{version}"
   },
   "errors": {
     "runner": {

@@ -14,6 +14,7 @@ mod snapchat;
 mod state;
 mod tray;
 mod tumblr;
+mod updater;
 mod window;
 
 use crate::binaries::binaries_manager::BinariesManager;
@@ -49,7 +50,10 @@ pub struct FetchLimiter(pub Arc<DynamicSemaphore>);
 /// Will panic if an error occurs during tauri setup.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  updater::wait_for_previous_instance();
+
   let app = tauri::Builder::default()
+    .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_autostart::Builder::new().build())
     .plugin(tauri_plugin_store::Builder::new().build())
@@ -128,6 +132,9 @@ pub fn run() {
       // register shortcuts
       register_shortcuts(handle);
 
+      // silent self-updater (release builds only)
+      updater::start(handle);
+
       Ok(())
     })
     .invoke_handler(tauri::generate_handler![
@@ -147,9 +154,7 @@ pub fn run() {
       preferences_set,
       binaries_check,
       binaries_ensure,
-      updater_check,
-      updater_download,
-      updater_install,
+      updater::updater_take_notice,
       stronghold_init,
       stronghold_status,
       stronghold_keys,
@@ -162,6 +167,9 @@ pub fn run() {
     .expect("error while running tauri application");
 
   app.run(|_app_handle, _event| {
+    if let tauri::RunEvent::Exit = _event {
+      updater::install_on_exit(_app_handle);
+    }
     #[cfg(target_os = "macos")]
     {
       if let tauri::RunEvent::Reopen {

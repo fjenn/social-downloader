@@ -103,12 +103,7 @@
     "skip": "그래도 계속"
   },
   "updater": {
-    "available": "업데이트가 있습니다!",
-    "install": {
-      "title": "업데이트 설치",
-      "subtitle": "앱이 다시 시작됩니다."
-    },
-    "downloading": "업데이트 다운로드 중…"
+    "updated": "v{version}(으)로 업데이트됨"
   },
   "errors": {
     "runner": {

@@ -103,12 +103,7 @@
     "skip": "Continuar de todos modos"
   },
   "updater": {
-    "available": "¡Actualización disponible!",
-    "install": {
-      "title": "Instalar actualización",
-      "subtitle": "Esto reiniciará la aplicación."
-    },
-    "downloading": "Descargando actualización…"
+    "updated": "Actualizado a v{version}"
   },
   "errors": {
     "runner": {

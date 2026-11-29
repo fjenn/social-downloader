@@ -103,12 +103,7 @@
     "skip": "Fortsett likevel"
   },
   "updater": {
-    "available": "Oppdatering tilgjengelig!",
-    "install": {
-      "title": "Installer oppdatering",
-      "subtitle": "Dette vil starte appen på nytt."
-    },
-    "downloading": "Laster ned oppdatering…"
+    "updated": "Oppdatert til v{version}"
   },
   "errors": {
     "runner": {

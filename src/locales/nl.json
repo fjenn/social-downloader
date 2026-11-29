@@ -103,12 +103,7 @@
     "skip": "Toch doorgaan"
   },
   "updater": {
-    "available": "Update beschikbaar!",
-    "install": {
-      "title": "Update installeren",
-      "subtitle": "De app wordt opnieuw gestart."
-    },
-    "downloading": "Update downloaden…"
+    "updated": "Bijgewerkt naar v{version}"
   },
   "errors": {
     "runner": {

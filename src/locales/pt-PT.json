@@ -103,12 +103,7 @@
     "skip": "Continuar mesmo assim"
   },
   "updater": {
-    "available": "Atualização disponível!",
-    "install": {
-      "title": "Instalar atualização",
-      "subtitle": "A aplicação será reiniciada."
-    },
-    "downloading": "A transferir atualização…"
+    "updated": "Atualizado para v{version}"
   },
   "errors": {
     "runner": {
