@@ -48,10 +48,22 @@ execFileSync('tiffutil', ['-cathidpicheck', `${OUT}/bg.png`, `${OUT}/bg@2x.png`,
 
 // Installer (volume) icon: inverted tile, arrow dropping into a tray, so it reads as "the installer", not the app.
 const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs><linearGradient id="t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E9EAEE"/></linearGradient></defs>
-  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#t)" stroke="#D5D6DB" stroke-width="6"/>
-  <path d="M512 236v300m0 0-118-118m118 118 118-118" fill="none" stroke="#111110" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M290 560v118a60 60 0 0 0 60 60h324a60 60 0 0 0 60-60V560" fill="none" stroke="#111110" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4F5F7"/><stop offset="0.55" stop-color="#D9DBE0"/><stop offset="1" stop-color="#B9BCC3"/></linearGradient>
+    <linearGradient id="top" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6E7EB"/></linearGradient>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="22" flood-color="#000" flood-opacity="0.28"/></filter>
+  </defs>
+  <g filter="url(#sh)">
+    <rect x="92" y="300" width="840" height="470" rx="70" fill="url(#body)" stroke="#9EA1A9" stroke-width="5"/>
+    <rect x="92" y="300" width="840" height="150" rx="70" fill="url(#top)"/>
+    <rect x="92" y="400" width="840" height="50" fill="url(#top)"/>
+    <line x1="120" y1="450" x2="904" y2="450" stroke="#A7AAB2" stroke-width="4"/>
+  </g>
+  <circle cx="842" cy="690" r="16" fill="#3DDC84"/>
+  <g transform="translate(382 500) scale(0.254)">
+    <rect x="0" y="0" width="1024" height="1024" rx="230" fill="#111110"/>
+    <path d="M512 196v344m0 0-136-136m136 136 136-136M348 644h328" fill="none" stroke="#fff" stroke-width="80" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>`;
 const set = `${OUT}/volume.iconset`;
 mkdirSync(set, { recursive: true });
