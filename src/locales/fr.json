@@ -221,10 +221,8 @@
     "title": "Sites pris en charge",
     "count": "{n} sites",
     "search": "Rechercher un site",
-    "showAdult": "Afficher les sites pour adultes",
     "empty": "Aucun site correspondant.",
     "close": "Fermer",
-    "supported": "Site pris en charge",
     "poweredBy": "Aucun compte requis"
   }
 }

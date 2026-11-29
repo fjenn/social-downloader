@@ -221,10 +221,8 @@
     "title": "지원 사이트",
     "count": "사이트 {n}개",
     "search": "사이트 검색",
-    "showAdult": "성인 사이트 표시",
     "empty": "일치하는 사이트가 없습니다.",
     "close": "닫기",
-    "supported": "지원 사이트",
     "poweredBy": "계정 필요 없음"
   }
 }

@@ -221,10 +221,8 @@
     "title": "Desteklenen siteler",
     "count": "{n} site",
     "search": "Site ara",
-    "showAdult": "Yetişkin sitelerini göster",
     "empty": "Eşleşen site yok.",
     "close": "Kapat",
-    "supported": "Desteklenen site",
     "poweredBy": "Hesap gerekmez"
   }
 }

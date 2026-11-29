@@ -221,10 +221,8 @@
     "title": "Supported sites",
     "count": "{n} sites",
     "search": "Search sites",
-    "showAdult": "Show adult sites",
     "empty": "No matching sites.",
     "close": "Close",
-    "supported": "Supported site",
     "poweredBy": "No account needed"
   }
 }

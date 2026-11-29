@@ -49,7 +49,7 @@
                   :key="site.id"
                   class="flex items-center gap-3 h-9 px-2 rounded-lg hover:bg-base-200"
               >
-                <platform-icon :platform="site" class="w-4 h-4 shrink-0 text-base-content/70"/>
+                <platform-icon :platform="site" class="w-5 h-5 shrink-0 text-base-content/70"/>
                 <span class="text-sm truncate">{{ site.name }}</span>
                 <span class="ml-auto pl-2 text-xs text-base-content/40 truncate">{{ site.domains[0] }}</span>
               </li>
@@ -62,10 +62,6 @@
 
         <footer class="flex items-center justify-between gap-3 px-5 h-12 border-t border-base-300">
           <span class="text-xs text-base-content/40">{{ t('sites.poweredBy') }}</span>
-          <label class="flex items-center gap-2 text-xs text-base-content/60 cursor-pointer select-none">
-            {{ t('sites.showAdult') }}
-            <input v-model="showAdult" type="checkbox" class="toggle toggle-xs"/>
-          </label>
         </footer>
       </section>
     </div>
@@ -83,7 +79,6 @@ const emit = defineEmits<{ close: [] }>();
 const { t, locale } = useI18n();
 
 const query = ref('');
-const showAdult = ref(false);
 const search = ref<HTMLInputElement | null>(null);
 
 const fold = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -91,8 +86,7 @@ const format = (value: number) => value.toLocaleString(locale.value);
 
 const visible = computed(() => {
   const needle = fold(query.value.trim());
-  return sites.filter(site => (showAdult.value || !site.adult)
-    && (!needle || fold(site.name).includes(needle) || site.domains.some(domain => domain.includes(needle))));
+  return sites.filter(site => !needle || fold(site.name).includes(needle) || site.domains.some(domain => domain.includes(needle)));
 });
 
 const sections = computed(() => {

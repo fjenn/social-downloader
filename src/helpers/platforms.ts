@@ -12,6 +12,7 @@ import {
   siYoutube,
 } from 'simple-icons';
 import siteData from '../data/sites.json';
+import faviconIndex from '../assets/favicons/index.json';
 
 export type PlatformId
   = | 'youtube'
@@ -39,6 +40,27 @@ export interface Platform {
   color: string;
   /** Icon path relies on the even-odd fill rule for its cut-outs. */
   evenOdd?: boolean;
+  /** Bundled favicon (scripts/fetch-favicons.ts); takes precedence over `icon`. */
+  favicon?: Favicon;
+}
+
+export interface Favicon {
+  /** Cell in src/assets/favicons/sprite.webp. */
+  index: number;
+  /** Fills its tile edge to edge; otherwise it sits on a soft backdrop. */
+  opaque: boolean;
+  /** A white-ish transparent mark that needs a dark backdrop. */
+  light: boolean;
+}
+
+export const faviconSprite = { size: faviconIndex.size, pad: faviconIndex.pad, cols: faviconIndex.cols, rows: faviconIndex.rows };
+const opaqueFavicons = new Set(faviconIndex.opaque);
+const lightFavicons = new Set(faviconIndex.light);
+
+function faviconFor(name: string): Favicon | undefined {
+  const index = (faviconIndex.icons as Record<string, number>)[name.toLowerCase()];
+  if (index === undefined) return undefined;
+  return { index, opaque: opaqueFavicons.has(index), light: lightFavicons.has(index) };
 }
 
 // simple-icons dropped LinkedIn on the brand's request; a plain "in" mark stands in.
@@ -74,11 +96,9 @@ export const sites: Site[] = (siteData.sites as SiteData[]).map(site => ({
   domains: site.domains,
   icon: site.icon ?? '',
   color: site.color ?? 'currentColor',
+  favicon: faviconFor(site.name),
   adult: !!site.adult,
 }));
-
-/** Adult sites are recognised but shown without their brand. */
-export const genericSite: Platform = { id: 'site:other', name: '', domains: [], icon: '', color: 'currentColor' };
 
 let siteIndex: Map<string, Site> | undefined;
 function findSite(host: string): Site | undefined {
@@ -144,9 +164,7 @@ export function detectPlatform(input: string): Platform | undefined {
     || (platform.id === 'pinterest' && isPinterestCountryDomain(host)),
   );
   if (main) return main;
-  const site = findSite(host);
-  if (!site) return undefined;
-  return site.adult ? genericSite : site;
+  return findSite(host);
 }
 
 export function checkLink(input: string): LinkCheck {
