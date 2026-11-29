@@ -32,3 +32,6 @@ test-results/
 coverage/
 # Favicon fetch cache (scripts/fetch-favicons.ts)
 .cache
+src-tauri/dmg/bg*.png
+src-tauri/dmg/volume-preview.png
+src-tauri/dmg/volume.iconset/

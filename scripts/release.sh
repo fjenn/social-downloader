@@ -102,7 +102,8 @@ build_mac() {
   [[ $NOTARIZE == 1 ]] && env+=(APPLE_API_KEY="$API_KEY" APPLE_API_ISSUER="$API_ISSUER" APPLE_API_KEY_PATH="$API_KEY_PATH")
   env "${env[@]}" npx tauri build --target universal-apple-darwin --bundles app,dmg "${CFG[@]}"
   local bundle="$MAC_TARGET/universal-apple-darwin/release/bundle" name="Social-Downloader-$VERSION-mac-universal"
-  cp "$(ls -t "$bundle"/dmg/*"_${VERSION}_universal.dmg" | head -1)" "$OUT_DIR/$name.dmg"
+  # Styled installer (background, arrow, own volume icon) instead of Tauri's plain DMG.
+  CREATE_DMG="$bundle/dmg/bundle_dmg.sh" "$ROOT/scripts/make-dmg.sh" "$bundle/macos/Social Downloader.app" "$OUT_DIR/$name.dmg"
   cp "$bundle/macos/Social Downloader.app.tar.gz" "$OUT_DIR/$name.app.tar.gz"
   cp "$bundle/macos/Social Downloader.app.tar.gz.sig" "$OUT_DIR/$name.app.tar.gz.sig"
   if [[ $NOTARIZE == 1 ]]; then
