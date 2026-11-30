@@ -34,4 +34,12 @@ describe('history store', () => {
     store.remove('old');
     expect(store.entries.map(e => e.id)).toEqual(['new']);
   });
+
+  it('keeps a removed download out even when it is recorded again', () => {
+    const store = useHistoryStore();
+    store.record({ id: 'a', title: 'A', url: 'https://youtu.be/x', path: '/tmp/A.mp4' });
+    store.remove('a');
+    store.record({ id: 'a', title: 'A', url: 'https://youtu.be/x', path: '/tmp/A.mp4' });
+    expect(store.entries).toHaveLength(0);
+  });
 });

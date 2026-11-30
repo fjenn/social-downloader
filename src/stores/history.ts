@@ -45,7 +45,11 @@ export const useHistoryStore = defineStore('history', () => {
     return sort.value === 'newest' ? list.reverse() : list;
   });
 
+  // Removed this session: the finished group is still loaded and would otherwise be recorded again.
+  const removed = new Set<string>();
+
   function record(entry: Omit<HistoryEntry, 'finishedAt' | 'format'>) {
+    if (removed.has(entry.id)) return;
     const existing = entries.value.find(e => e.id === entry.id);
     if (existing) {
       // The destination can arrive after the download reported done.
@@ -59,6 +63,7 @@ export const useHistoryStore = defineStore('history', () => {
   }
 
   function remove(id: string) {
+    removed.add(id);
     entries.value = entries.value.filter(e => e.id !== id);
     write(STORAGE_KEY, entries.value);
   }
