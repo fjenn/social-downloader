@@ -34,7 +34,6 @@ if (import.meta.env.DEV) {
   };
 }
 
-
 if (__E2E__) {
   clearMocks();
   installTauriMock({
