@@ -15,14 +15,11 @@ import { binaryHandlers } from '../tests/utils/mocks/binaryHandlers';
 import { updateHandlers } from '../tests/utils/mocks/updateHandlers';
 import { invoke } from '@tauri-apps/api/core';
 import { getDefaultLocale, i18n, type Locale } from './i18n';
-import { createSentryPiniaPlugin } from '@sentry/vue';
-import { createSentry } from './sentry.ts';
 import { startWindowWatcher } from './tauri/window.ts';
 import { usePreferencesStore } from './stores/preferences.ts';
 import { useMediaStore } from './stores/media/media.ts';
 
 const pinia = createPinia();
-pinia.use(createSentryPiniaPlugin());
 const app = createApp(App);
 
 if (import.meta.env.DEV) {
@@ -37,7 +34,6 @@ if (import.meta.env.DEV) {
   };
 }
 
-createSentry(app);
 
 if (__E2E__) {
   clearMocks();

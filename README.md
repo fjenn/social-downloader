@@ -8,6 +8,26 @@ Social Downloader is a free, open-source desktop video downloader by [opena.tech
 
 **Platforms:** macOS (universal), Windows x64, Linux x64.
 
+## Download
+
+Get the latest version from [opena.tech](https://opena.tech) or the [releases page](https://github.com/fjenn/social-downloader/releases/latest). The app updates itself silently after that.
+
+- **macOS:** universal DMG (Apple Silicon + Intel), signed with an Apple Developer ID and notarized by Apple.
+- **Windows:** x64 installer.
+- **Linux:** x86_64 AppImage (`chmod +x`, then run).
+
+Every automatic update is verified against the project's updater signing key before it installs.
+
+## Code signing policy
+
+macOS builds are signed and notarized by the maintainer (Isaac Labs, Inc.). Windows code signing is planned via [SignPath Foundation](https://signpath.org); once active: free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [fjenn](https://github.com/fjenn)
+- Approvers: [fjenn](https://github.com/fjenn)
+- Release builds are made only from this repository's tagged source.
+
+**Privacy:** the app sends no telemetry. It only connects to the sites you paste links from, to GitHub to check for updates, and to download its engine (yt-dlp, ffmpeg, deno).
+
 ## Develop
 
 ```sh
