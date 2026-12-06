@@ -110,7 +110,11 @@ pub struct BinariesManager<R: Runtime = Wry> {
 
 /// Parses `SHA2-256SUMS` ("<hash>  <file>" per line) and points every file of
 /// `template` at release `tag`. Fails if any file is missing from the sums.
-fn ytdlp_entry_for_release(template: &ToolInfo, tag: &str, sums: &str) -> Result<ToolInfo, AnyError> {
+fn ytdlp_entry_for_release(
+  template: &ToolInfo,
+  tag: &str,
+  sums: &str,
+) -> Result<ToolInfo, AnyError> {
   let hashes: HashMap<&str, &str> = sums
     .lines()
     .filter_map(|line| {
@@ -679,7 +683,10 @@ mod ytdlp_release_tests {
         }),
       },
     );
-    ToolInfo { version: "2026.11.23".into(), files }
+    ToolInfo {
+      version: "2026.11.23".into(),
+      files,
+    }
   }
 
   #[test]
@@ -689,9 +696,15 @@ mod ytdlp_release_tests {
     let info = ytdlp_entry_for_release(&template(), "2026.12.06", &sums).unwrap();
     let f = &info.files["darwin-aarch64"];
     assert_eq!(info.version, "2026.12.06");
-    assert_eq!(f.url, format!("{YTDLP_DOWNLOAD_BASE}/2026.12.06/yt-dlp_macos.zip"));
+    assert_eq!(
+      f.url,
+      format!("{YTDLP_DOWNLOAD_BASE}/2026.12.06/yt-dlp_macos.zip")
+    );
     assert_eq!(f.sha256, h);
-    assert_eq!(f.bundle.as_ref().unwrap().rename_entry_to.as_deref(), Some("yt-dlp"));
+    assert_eq!(
+      f.bundle.as_ref().unwrap().rename_entry_to.as_deref(),
+      Some("yt-dlp")
+    );
   }
 
   #[test]
