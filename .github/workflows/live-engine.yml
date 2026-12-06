@@ -48,8 +48,43 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - name: Install engine and check it is the latest yt-dlp
+        if: runner.os != 'Windows'
         working-directory: src-tauri
         run: cargo test --lib -- --ignored --exact live_tests::live_00_install_binaries --nocapture
       - name: Download an Instagram trial reel
+        if: runner.os != 'Windows'
         working-directory: src-tauri
         run: cargo test --lib -- --ignored --exact live_tests::live_instagram_reel --nocapture
+      # Tauri test executables cannot start on Windows (no comctl v6 manifest:
+      # STATUS_ENTRYPOINT_NOT_FOUND), so Windows repeats the app's steps here:
+      # latest tag, SHA2-256SUMS check, the manifest's zip layout, run, download.
+      - name: Windows engine check (same steps as the app)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $h = @{ 'User-Agent' = 'social-downloader-live-test' }
+          $tag = (Invoke-RestMethod -Headers $h https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest).tag_name
+          $m = Invoke-RestMethod https://jely2002.github.io/youtube-dl-gui/manifest/manifest.json
+          $f = $m.tools.'yt-dlp'.files.'windows-x86_64'
+          $name = $f.url.Split('/')[-1]
+          $base = "https://github.com/yt-dlp/yt-dlp/releases/download/$tag"
+          $sums = (Invoke-WebRequest -Headers $h "$base/SHA2-256SUMS").Content
+          $line = ($sums -split "`n" | Where-Object { $_ -match "\s\*?$([regex]::Escape($name))$" })
+          if (-not $line) { throw "$name missing from SHA2-256SUMS" }
+          $want = ($line -split '\s+')[0]
+          $dir = Join-Path $env:RUNNER_TEMP 'engine'; New-Item -ItemType Directory -Force $dir | Out-Null
+          $zip = Join-Path $dir $name
+          Invoke-WebRequest "$base/$name" -OutFile $zip
+          $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+          if ($got -ne $want) { throw "sha256 mismatch $got vs $want" }
+          Expand-Archive $zip -DestinationPath (Join-Path $dir 'x')
+          $exe = Get-ChildItem -Recurse (Join-Path $dir 'x') -Filter $f.bundle.entry | Select-Object -First 1
+          if (-not $exe) { throw "entry $($f.bundle.entry) not in $name" }
+          $v = (& $exe.FullName --version).Trim()
+          Write-Host "LIVE windows yt-dlp installed $v, latest release $tag, layout folder=$($exe.Directory.Name) entry=$($exe.Name)"
+          if ($v -ne $tag) { throw "version $v != $tag" }
+          & $exe.FullName -q -o "$dir/reel.%(ext)s" https://www.instagram.com/reel/DgOj4LSicQX/
+          $out = Get-ChildItem $dir -Filter 'reel.*' | Select-Object -First 1
+          if (-not $out -or $out.Length -lt 100000) { throw 'reel download failed' }
+          Write-Host "LIVE windows instagram: OK $($out.Name) $([int]($out.Length/1KB))KB"
