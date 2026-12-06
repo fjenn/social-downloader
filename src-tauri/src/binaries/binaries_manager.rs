@@ -253,6 +253,40 @@ impl<R: Runtime> BinariesManager<R> {
     Ok(CheckResult { tools })
   }
 
+  /// Called when a fetch or download fails: if yt-dlp has a newer release,
+  /// installs it now so the caller can retry with the fix. Checks at most once
+  /// every 10 minutes app-wide. Returns true when a new yt-dlp was installed.
+  pub async fn refresh_ytdlp_now(&self) -> bool {
+    static LAST: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+    {
+      let mut last = LAST.lock().unwrap();
+      if last.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(600)) {
+        return false;
+      }
+      *last = Some(std::time::Instant::now());
+    }
+    let tools = match self.check().await {
+      Ok(result) => result.tools,
+      Err(e) => {
+        tracing::warn!("yt-dlp refresh check failed: {e}");
+        return false;
+      }
+    };
+    if !tools.iter().any(|t| t == "yt-dlp") {
+      return false;
+    }
+    match self.ensure(Some(&["yt-dlp".to_string()])).await {
+      Ok(()) => {
+        tracing::info!("installed newer yt-dlp after a failed run");
+        true
+      }
+      Err(e) => {
+        tracing::warn!("yt-dlp refresh install failed: {e}");
+        false
+      }
+    }
+  }
+
   /// Startup sync, independent of the frontend: installs missing tools, and
   /// updates outdated ones when `allow_updates` is set.
   pub async fn sync_on_startup(&self, allow_updates: bool) -> Result<Vec<String>, AnyError> {

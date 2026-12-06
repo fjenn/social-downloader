@@ -402,6 +402,36 @@ async fn live_00_install_binaries() {
 
 #[tokio::test]
 #[ignore]
+async fn live_01_refresh_after_failure_installs_newer_ytdlp() {
+  wait_for_binaries().await;
+  // Pretend the installed yt-dlp is old, as after a site broke it.
+  let meta_path = bin_dir().join("metadata.json");
+  let mut meta: serde_json::Value =
+    serde_json::from_str(&std::fs::read_to_string(&meta_path).unwrap()).unwrap();
+  meta["versions"]["yt-dlp"] = "2000.01.01".into();
+  std::fs::write(&meta_path, meta.to_string()).unwrap();
+
+  let app = tauri::test::mock_app();
+  let manager = BinariesManager::with_bin_dir(app.handle(), bin_dir());
+  assert!(
+    manager.refresh_ytdlp_now().await,
+    "refresh did not install yt-dlp"
+  );
+  assert!(
+    !manager.refresh_ytdlp_now().await,
+    "second refresh within 10 min must be skipped"
+  );
+  let meta: serde_json::Value =
+    serde_json::from_str(&std::fs::read_to_string(&meta_path).unwrap()).unwrap();
+  println!(
+    "LIVE refresh reinstalled yt-dlp {}",
+    meta["versions"]["yt-dlp"]
+  );
+  assert_ne!(meta["versions"]["yt-dlp"], "2000.01.01");
+}
+
+#[tokio::test]
+#[ignore]
 async fn live_youtube_uses_bundled_deno() {
   wait_for_binaries().await;
   let out_dir = live_dir().join("out").join("deno");
