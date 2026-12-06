@@ -33,6 +33,11 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Placeholder license bundle (generated only in release builds)
+        shell: bash
+        run: |
+          mkdir -p licenses
+          [ -f licenses/3rdpartylicenses.txt ] || echo placeholder > licenses/3rdpartylicenses.txt
       - name: System dependencies
         if: runner.os == 'Linux'
         run: |
