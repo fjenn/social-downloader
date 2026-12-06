@@ -1,0 +1,50 @@
+name: Live engine
+
+# Installs the engine (yt-dlp etc.) the way the app does and downloads a real
+# Instagram trial reel, on all three systems.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - src-tauri/src/binaries/**
+      - src-tauri/src/live_tests.rs
+      - .github/workflows/live-engine.yml
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TERM_COLOR: always
+      TAURI_SKIP_UPDATE_CHECK: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build frontends (the Tauri build script needs them)
+        run: |
+          npm ci
+          npm run build
+      - name: System dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libfuse2
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Install engine and check it is the latest yt-dlp
+        working-directory: src-tauri
+        run: cargo test --lib -- --ignored --exact live_tests::live_00_install_binaries --nocapture
+      - name: Download an Instagram trial reel
+        working-directory: src-tauri
+        run: cargo test --lib -- --ignored --exact live_tests::live_instagram_reel --nocapture
