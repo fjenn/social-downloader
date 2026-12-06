@@ -381,16 +381,9 @@ async fn live_00_install_binaries() {
     assert!(exe(tool).is_file(), "{tool} missing after install");
   }
   // yt-dlp must be the newest GitHub release, not whatever the manifest lags at.
-  let latest: serde_json::Value = reqwest::Client::new()
-    .get("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest")
-    .header("User-Agent", "social-downloader-live-test")
-    .send()
+  let tag = crate::binaries::binaries_manager::latest_ytdlp_tag()
     .await
-    .expect("github api")
-    .json()
-    .await
-    .expect("github json");
-  let tag = latest["tag_name"].as_str().expect("tag_name").to_string();
+    .expect("latest yt-dlp tag");
   let out = std::process::Command::new(exe("yt-dlp"))
     .arg("--version")
     .output()
