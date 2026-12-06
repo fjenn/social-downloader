@@ -51,6 +51,10 @@ jobs:
         if: runner.os != 'Windows'
         working-directory: src-tauri
         run: cargo test --lib -- --ignored --exact live_tests::live_00_install_binaries --nocapture
+      - name: A failed run pulls a newer yt-dlp
+        if: runner.os != 'Windows'
+        working-directory: src-tauri
+        run: cargo test --lib -- --ignored --exact live_tests::live_01_refresh_after_failure_installs_newer_ytdlp --nocapture
       - name: Download an Instagram trial reel
         if: runner.os != 'Windows'
         working-directory: src-tauri
