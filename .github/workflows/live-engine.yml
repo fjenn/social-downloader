@@ -69,8 +69,8 @@ jobs:
           $f = $m.tools.'yt-dlp'.files.'windows-x86_64'
           $name = $f.url.Split('/')[-1]
           $base = "https://github.com/yt-dlp/yt-dlp/releases/download/$tag"
-          $sums = (Invoke-WebRequest -Headers $h "$base/SHA2-256SUMS").Content
-          $line = ($sums -split "`n" | Where-Object { $_ -match "\s\*?$([regex]::Escape($name))$" })
+          $sums = [Text.Encoding]::UTF8.GetString((Invoke-WebRequest -Headers $h "$base/SHA2-256SUMS").RawContentStream.ToArray())
+          $line = ($sums -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match "\s\*?$([regex]::Escape($name))$" })
           if (-not $line) { throw "$name missing from SHA2-256SUMS" }
           $want = ($line -split '\s+')[0]
           $dir = Join-Path $env:RUNNER_TEMP 'engine'; New-Item -ItemType Directory -Force $dir | Out-Null
