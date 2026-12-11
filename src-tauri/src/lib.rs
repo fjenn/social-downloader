@@ -12,6 +12,7 @@ mod runners;
 mod scheduling;
 mod snapchat;
 mod state;
+mod transcript;
 mod tray;
 mod tumblr;
 mod updater;
@@ -163,6 +164,10 @@ pub fn run() {
       get_platform,
       path_exists,
       notify,
+      transcript::transcript_captions,
+      transcript::transcript_local,
+      transcript::transcript_cancel,
+      transcript::transcript_save,
     ])
     .build(tauri::generate_context!())
     .expect("error while running tauri application");
