@@ -51,6 +51,9 @@ pub struct FetchLimiter(pub Arc<DynamicSemaphore>);
 /// Will panic if an error occurs during tauri setup.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+  if transcript::local::self_test_from_env() {
+    return;
+  }
   updater::wait_for_previous_instance();
 
   let app = tauri::Builder::default()

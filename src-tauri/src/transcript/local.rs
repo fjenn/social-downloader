@@ -287,6 +287,55 @@ fn is_noise(text: &str) -> bool {
     || t.chars().all(|c| !c.is_alphanumeric())
 }
 
+/// Release check: `SOCIAL_DL_WHISPER_SELFTEST=<model>|<16 kHz mono 16-bit wav>|<out file>`
+/// transcribes the file with the shipped whisper build, writes the text (or
+/// the error) to the out file and exits. Lets a test machine run the real
+/// installer's binary without the window.
+pub fn self_test_from_env() -> bool {
+  let Ok(spec) = std::env::var("SOCIAL_DL_WHISPER_SELFTEST") else {
+    return false;
+  };
+  let parts: Vec<&str> = spec.split('|').collect();
+  let [model, wav, out] = parts[..] else {
+    return true;
+  };
+  let started = std::time::Instant::now();
+  let result = std::fs::read(wav)
+    .map_err(|e| e.to_string())
+    .and_then(|bytes| {
+      let data = bytes
+        .windows(4)
+        .position(|w| w == b"data")
+        .ok_or("not a wav file")?;
+      let pcm: Vec<f32> = bytes[data + 8..]
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| f32::from(i16::from_le_bytes(*b)) / 32768.0)
+        .collect();
+      transcribe(
+        Path::new(model),
+        &pcm,
+        Arc::new(AtomicBool::new(false)),
+        |_| {},
+      )
+    });
+  let report = match result {
+    Ok(t) => format!(
+      "OK {:.1}s\n{}",
+      started.elapsed().as_secs_f64(),
+      t.segments
+        .iter()
+        .map(|s| s.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
+    ),
+    Err(e) => format!("ERROR {e}"),
+  };
+  let _ = std::fs::write(out, report);
+  true
+}
+
 #[cfg(test)]
 mod tests {
   use super::is_noise;
