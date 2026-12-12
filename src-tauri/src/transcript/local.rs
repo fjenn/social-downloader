@@ -33,12 +33,23 @@ pub async fn ensure_model(
   request_id: &str,
   cancel: &AtomicBool,
 ) -> Result<PathBuf, String> {
-  let dir = models_dir(app);
+  download_model(&models_dir(app), cancel, |percent| {
+    progress(app, request_id, "model", Some(percent))
+  })
+  .await
+}
+
+/// Puts the speech model in `dir` (download + SHA-256 check) unless it is there.
+pub async fn download_model(
+  dir: &Path,
+  cancel: &AtomicBool,
+  on_progress: impl Fn(f64),
+) -> Result<PathBuf, String> {
   let path = dir.join(MODEL_FILE);
   if path.is_file() {
     return Ok(path);
   }
-  std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+  std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
   let part = dir.join(format!("{MODEL_FILE}.part"));
   let client = reqwest::Client::builder()
     .user_agent("SocialDownloader")
@@ -76,7 +87,7 @@ pub async fn ensure_model(
     let percent = done * 100 / total.max(1);
     if percent != last_percent {
       last_percent = percent;
-      progress(app, request_id, "model", Some(percent as f64));
+      on_progress(percent as f64);
     }
   }
   file.flush().map_err(|e| e.to_string())?;

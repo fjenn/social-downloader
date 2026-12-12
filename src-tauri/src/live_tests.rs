@@ -747,16 +747,33 @@ async fn live_site_ccc() {
 // ---- Transcripts ----------------------------------------------------------
 // Same code paths as the Transcript box: captions through yt-dlp, otherwise
 // audio + whisper. The speech model is read from SOCIAL_DL_WHISPER_MODEL
-// (ggml-small-q8_0.bin) so the tests don't download it.
+// (ggml-small-q8_0.bin) when set; otherwise it is downloaded once into the
+// live dir the way the app does it (download + SHA-256 check).
 
 use crate::transcript::{self, captions, local, Target, Transcript, WorkDir};
 
-fn whisper_model() -> PathBuf {
-  let path = PathBuf::from(
-    std::env::var_os("SOCIAL_DL_WHISPER_MODEL").expect("set SOCIAL_DL_WHISPER_MODEL"),
-  );
-  assert!(path.is_file(), "missing model {}", path.display());
-  path
+async fn whisper_model() -> PathBuf {
+  if let Some(path) = std::env::var_os("SOCIAL_DL_WHISPER_MODEL") {
+    let path = PathBuf::from(path);
+    assert!(path.is_file(), "missing model {}", path.display());
+    return path;
+  }
+  static MODEL: tokio::sync::OnceCell<PathBuf> = tokio::sync::OnceCell::const_new();
+  MODEL
+    .get_or_init(|| async {
+      let started = std::time::Instant::now();
+      let path = local::download_model(
+        &live_dir().join("models"),
+        &std::sync::atomic::AtomicBool::new(false),
+        |_| {},
+      )
+      .await
+      .expect("model download");
+      eprintln!("  model ready in {:.1}s", started.elapsed().as_secs_f64());
+      path
+    })
+    .await
+    .clone()
 }
 
 async fn local_transcript(url: &str, out: &Path) -> Transcript {
@@ -766,7 +783,7 @@ async fn local_transcript(url: &str, out: &Path) -> Transcript {
     .await
     .expect("audio download");
   let pcm = local::decode_pcm(&exe("ffmpeg"), &audio).expect("decode audio");
-  let model = whisper_model();
+  let model = whisper_model().await;
   let started = std::time::Instant::now();
   let seconds = pcm.len() as f64 / 16_000.0;
   let result = tokio::task::spawn_blocking(move || {
@@ -962,7 +979,10 @@ fn words(t: &Transcript) -> Vec<String> {
   t.segments
     .iter()
     .flat_map(|s| s.text.split_whitespace())
-    .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+    .map(|w| {
+      w.trim_matches(|c: char| !c.is_alphanumeric())
+        .to_lowercase()
+    })
     .filter(|w| !w.is_empty() && w != "laughter" && w != "applause")
     .collect()
 }
@@ -973,7 +993,9 @@ fn wer(reference: &[String], hyp: &[String]) -> f64 {
   for (i, r) in reference.iter().enumerate() {
     let mut cur = vec![i + 1; hyp.len() + 1];
     for (j, h) in hyp.iter().enumerate() {
-      cur[j + 1] = (prev[j] + usize::from(r != h)).min(prev[j + 1] + 1).min(cur[j] + 1);
+      cur[j + 1] = (prev[j] + usize::from(r != h))
+        .min(prev[j + 1] + 1)
+        .min(cur[j] + 1);
     }
     prev = cur;
   }

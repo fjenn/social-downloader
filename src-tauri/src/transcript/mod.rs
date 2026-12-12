@@ -122,6 +122,32 @@ impl Drop for Registration {
   }
 }
 
+/// The last few yt-dlp `-J` results from previews, by URL.
+static INFO_CACHE: LazyLock<Mutex<Vec<(String, std::time::Instant, String)>>> =
+  LazyLock::new(|| Mutex::new(Vec::new()));
+const INFO_CACHE_LEN: usize = 16;
+/// Media URLs in the JSON expire after a few hours.
+const INFO_MAX_AGE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+pub fn remember_info(url: &str, json: &str) {
+  let mut cache = INFO_CACHE.lock().expect("info cache");
+  cache.retain(|(u, _, _)| u != url);
+  cache.push((url.to_string(), std::time::Instant::now(), json.to_string()));
+  let excess = cache.len().saturating_sub(INFO_CACHE_LEN);
+  cache.drain(..excess);
+}
+
+fn cached_info(url: &str) -> Option<serde_json::Value> {
+  let cache = INFO_CACHE.lock().expect("info cache");
+  let (_, at, json) = cache.iter().find(|(u, _, _)| u == url)?;
+  if at.elapsed() > INFO_MAX_AGE {
+    return None;
+  }
+  let value: serde_json::Value = serde_json::from_str(json).ok()?;
+  // Playlists come back flat, without captions.
+  (value.get("_type").and_then(|t| t.as_str()) != Some("playlist")).then_some(value)
+}
+
 /// What yt-dlp should read for this link. Snapchat and Tumblr posts are
 /// resolved by the app's own modules, as for downloads.
 pub(crate) enum Target {
@@ -166,12 +192,31 @@ pub async fn transcript_captions(
   let transcript = match resolve_target(&url).await? {
     Target::Media(_) => None,
     Target::Page(page) => {
-      let dir = WorkDir::new()?;
+      let started = std::time::Instant::now();
       let new_runner = || YtdlpRunner::new(&app);
-      let info = captions::fetch_info(&new_runner, &page, &dir).await?;
-      reg.check()?;
       let preferred = preferred_languages(&app, ui_language);
-      captions::fetch(&new_runner, &info, &dir, &preferred).await?
+      let mut found = None;
+      // The preview already looked the video up; reuse that when we can.
+      if let Some(info) = cached_info(&page) {
+        let dir = WorkDir::new()?;
+        std::fs::write(dir.path().join("info.json"), info.to_string())
+          .map_err(|e| e.to_string())?;
+        match captions::fetch(&new_runner, &info, &dir, &preferred).await {
+          Ok(result) => found = Some(result),
+          Err(e) => tracing::info!("transcript: cached info failed ({e}); fetching again"),
+        }
+      }
+      let result = match found {
+        Some(result) => result,
+        None => {
+          let dir = WorkDir::new()?;
+          let info = captions::fetch_info(&new_runner, &page, &dir).await?;
+          reg.check()?;
+          captions::fetch(&new_runner, &info, &dir, &preferred).await?
+        }
+      };
+      tracing::info!("transcript: captions in {:?}", started.elapsed());
+      result
     }
   };
   reg.check()?;
