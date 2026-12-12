@@ -87,3 +87,7 @@ split-debuginfo = "packed"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
 whisper-rs = { version = "0.16", features = ["metal"] }
+
+[patch.crates-io]
+# Cross-build fixes (see the "Social Downloader patch" notes in its build.rs).
+whisper-rs-sys = { path = "vendor/whisper-rs-sys" }
