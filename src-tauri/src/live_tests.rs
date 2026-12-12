@@ -957,3 +957,43 @@ async fn live_transcript_model_url_is_live() {
     .and_then(|v| v.parse::<u64>().ok());
   assert_eq!(length, Some(local::MODEL_BYTES));
 }
+
+fn words(t: &Transcript) -> Vec<String> {
+  t.segments
+    .iter()
+    .flat_map(|s| s.text.split_whitespace())
+    .map(|w| w.trim_matches(|c: char| !c.is_alphanumeric()).to_lowercase())
+    .filter(|w| !w.is_empty() && w != "laughter" && w != "applause")
+    .collect()
+}
+
+/// Word error rate (edit distance over words).
+fn wer(reference: &[String], hyp: &[String]) -> f64 {
+  let mut prev: Vec<usize> = (0..=hyp.len()).collect();
+  for (i, r) in reference.iter().enumerate() {
+    let mut cur = vec![i + 1; hyp.len() + 1];
+    for (j, h) in hyp.iter().enumerate() {
+      cur[j + 1] = (prev[j] + usize::from(r != h)).min(prev[j + 1] + 1).min(cur[j] + 1);
+    }
+    prev = cur;
+  }
+  prev[hyp.len()] as f64 / reference.len().max(1) as f64
+}
+
+#[tokio::test]
+#[ignore]
+async fn live_transcript_whisper_accuracy_vs_official_captions() {
+  let url = "https://www.youtube.com/watch?v=arj7oStGLkU";
+  let official = words(&transcript_of(url, false).await);
+  let local = words(&transcript_of(url, true).await);
+  let rate = wer(&official, &local);
+  eprintln!(
+    "official words={} whisper words={} WER={:.1}%",
+    official.len(),
+    local.len(),
+    rate * 100.0
+  );
+  eprintln!("official: {}", official[..60].join(" "));
+  eprintln!("whisper : {}", local[..60].join(" "));
+  assert!(rate < 0.15, "whisper too far from official captions");
+}
