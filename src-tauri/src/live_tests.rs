@@ -778,8 +778,8 @@ async fn whisper_model() -> PathBuf {
 
 async fn local_transcript(url: &str, out: &Path) -> Transcript {
   let dir = WorkDir::new().expect("work dir");
-  let _permit = youtube::permit_for(url).await;
-  let audio = local::download_audio(runner(out), url, &dir)
+  let new_runner = || runner(out);
+  let audio = local::download_audio(None, &new_runner, url, &dir)
     .await
     .expect("audio download");
   let pcm = local::decode_pcm(&exe("ffmpeg"), &audio).expect("decode audio");
@@ -815,7 +815,7 @@ async fn transcript_of(url: &str, force_local: bool) -> Transcript {
   if !force_local {
     let dir = WorkDir::new().expect("work dir");
     let new_runner = || runner(&out);
-    let info = captions::fetch_info(&new_runner, &page, &dir)
+    let info = captions::fetch_info(None, &new_runner, &page, &dir)
       .await
       .expect("info");
     if let Some(found) = captions::fetch(&new_runner, &info, &dir, &["en".into()])

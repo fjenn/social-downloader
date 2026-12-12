@@ -5,7 +5,6 @@ pub mod captions;
 pub mod local;
 mod parse;
 
-use crate::runners::youtube;
 use crate::runners::ytdlp_runner::YtdlpRunner;
 use crate::{snapchat, tumblr};
 use serde::Serialize;
@@ -210,7 +209,7 @@ pub async fn transcript_captions(
         Some(result) => result,
         None => {
           let dir = WorkDir::new()?;
-          let info = captions::fetch_info(&new_runner, &page, &dir).await?;
+          let info = captions::fetch_info(Some(&app), &new_runner, &page, &dir).await?;
           reg.check()?;
           captions::fetch(&new_runner, &info, &dir, &preferred).await?
         }
@@ -243,9 +242,8 @@ pub async fn transcript_local(
   let source = match resolve_target(&url).await? {
     Target::Media(media) | Target::Page(media) => media,
   };
-  let permit = youtube::permit_for(&source).await;
-  let audio = local::download_audio(YtdlpRunner::new(&app), &source, &dir).await?;
-  drop(permit);
+  let new_runner = || YtdlpRunner::new(&app);
+  let audio = local::download_audio(Some(&app), &new_runner, &source, &dir).await?;
   reg.check()?;
 
   let ffmpeg = local::ffmpeg_path(&app);

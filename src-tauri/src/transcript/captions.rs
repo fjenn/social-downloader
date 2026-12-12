@@ -12,12 +12,17 @@ const NOT_CAPTIONS: [&str; 3] = ["live_chat", "danmaku", "comments"];
 
 /// Runs yt-dlp `-J` for one video and saves the JSON, so later steps can
 /// reuse it with `--load-info-json` instead of extracting again.
+///
+/// With `app`, a failed or blocked run gets the same second chances as a
+/// download: a newer yt-dlp, then the user's browser sign-in.
 pub async fn fetch_info(
+  app: Option<&tauri::AppHandle>,
   new_runner: &(dyn Fn() -> YtdlpRunner + Sync),
   url: &str,
   dir: &WorkDir,
 ) -> Result<Value, String> {
   let mut blocked_retries = 0;
+  let mut recovery = crate::runners::recovery::Attempts::default();
   let output = loop {
     let runner = new_runner()
       .with_network_args(None)
@@ -38,8 +43,21 @@ pub async fn fetch_info(
       blocked_retries += 1;
       continue;
     }
-    if !output.status.success() {
-      return Err(last_error_line(&stderr));
+    // --ignore-no-formats-error lets a blocked page "succeed" without its
+    // tracks, so a sign-in hint counts as a failure here too.
+    let blocked = crate::runners::recovery::needs_sign_in(&stderr);
+    if !output.status.success() || blocked {
+      if let Some(app) = app {
+        if !matches!(
+          recovery.next(app, url, &stderr).await,
+          crate::runners::recovery::Recovery::GiveUp
+        ) {
+          continue;
+        }
+      }
+      if !output.status.success() {
+        return Err(last_error_line(&stderr));
+      }
     }
     break output;
   };

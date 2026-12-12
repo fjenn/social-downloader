@@ -100,33 +100,62 @@ pub async fn download_model(
   Ok(path)
 }
 
-/// Downloads only the audio of the video (smallest useful stream).
+/// Downloads only the audio of the video (smallest useful stream). With `app`,
+/// a failed run gets the same second chances as a download (newer yt-dlp,
+/// browser sign-in).
 pub async fn download_audio(
-  runner: YtdlpRunner,
+  app: Option<&AppHandle>,
+  new_runner: &(dyn Fn() -> YtdlpRunner + Sync),
   url: &str,
   dir: &WorkDir,
 ) -> Result<PathBuf, String> {
   let out = dir.path().join("audio.%(ext)s");
-  let runner = runner.with_network_args(None).with_args([
-    "-f",
-    "ba[abr<=160]/ba/b[height<=480]/b/bv*+ba",
-    "--no-playlist",
-    "--no-part",
-    "-o",
-    &out.display().to_string(),
-  ]);
-  let runner = runner.with_sign_in_args(url).with_url(url);
-  let output = runner.output().await?;
-  std::fs::read_dir(dir.path())
-    .map_err(|e| e.to_string())?
-    .flatten()
-    .map(|e| e.path())
-    .find(|p| {
-      p.file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|n| n.starts_with("audio."))
-    })
-    .ok_or_else(|| super::captions::last_error_line(&String::from_utf8_lossy(&output.stderr)))
+  let mut blocked_retries = 0;
+  let mut recovery = crate::runners::recovery::Attempts::default();
+  loop {
+    let runner = new_runner()
+      .with_network_args(None)
+      .with_args([
+        "-f",
+        "ba[abr<=160]/ba/b[height<=480]/b/bv*+ba",
+        "--no-playlist",
+        "--no-part",
+        "-o",
+        &out.display().to_string(),
+      ])
+      .with_sign_in_args(url)
+      .with_url(url);
+    let permit = crate::runners::youtube::permit_for(url).await;
+    let output = runner.output().await?;
+    drop(permit);
+    let found = std::fs::read_dir(dir.path())
+      .map_err(|e| e.to_string())?
+      .flatten()
+      .map(|e| e.path())
+      .find(|p| {
+        p.file_name()
+          .and_then(|n| n.to_str())
+          .is_some_and(|n| n.starts_with("audio."))
+      });
+    if let Some(path) = found {
+      return Ok(path);
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    if crate::runners::youtube::should_retry(url, &stderr, blocked_retries) {
+      tokio::time::sleep(crate::runners::youtube::backoff(blocked_retries)).await;
+      blocked_retries += 1;
+      continue;
+    }
+    if let Some(app) = app {
+      if !matches!(
+        recovery.next(app, url, &stderr).await,
+        crate::runners::recovery::Recovery::GiveUp
+      ) {
+        continue;
+      }
+    }
+    return Err(super::captions::last_error_line(&stderr));
+  }
 }
 
 /// Decodes any media file to 16 kHz mono f32 with the bundled ffmpeg.
@@ -182,6 +211,10 @@ pub fn transcribe(
   on_progress: impl FnMut(i32) + 'static,
 ) -> Result<Transcript, String> {
   whisper_rs::install_logging_hooks();
+  #[cfg(target_arch = "x86_64")]
+  if !(is_x86_feature_detected!("avx2") && is_x86_feature_detected!("fma")) {
+    return Err("Transcribing on this computer needs a newer processor (2013 or later).".into());
+  }
   if pcm.len() < SAMPLE_RATE / 2 {
     return Err("This video has no audio to transcribe.".into());
   }
