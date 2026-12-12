@@ -193,6 +193,22 @@ fn main() {
     // Social Downloader patch: check the target, not the build machine, so
     // cross builds (cargo-xwin from a Mac) get the right flags and libraries.
     if target.contains("windows") {
+        // Social Downloader patch: static C++ runtime (/MT), like Tauri's own
+        // static vcruntime; otherwise the app needs MSVCP140.dll, which a
+        // clean Windows doesn't have. The OS's UCRT stays dynamic.
+        if target.contains("msvc") {
+            config.static_crt(true);
+            config.define("CMAKE_MSVC_RUNTIME_LIBRARY", "MultiThreaded");
+            // cmake-rs still passes /MD in these; the last flag wins.
+            for lang in ["C", "CXX"] {
+                for kind in ["RELEASE", "RELWITHDEBINFO"] {
+                    config.define(
+                        format!("CMAKE_{lang}_FLAGS_{kind}"),
+                        "/MT /O2 /Ob2 /DNDEBUG",
+                    );
+                }
+            }
+        }
         config.cxxflag("/utf-8");
         println!("cargo:rustc-link-lib=advapi32");
     }
