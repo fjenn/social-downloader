@@ -85,6 +85,7 @@
       <div
           class="max-h-72 overflow-y-auto rounded-xl bg-base-200/60 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words select-text cursor-text"
           tabindex="0"
+          dir="auto"
       >{{ text }}</div>
     </div>
   </section>
