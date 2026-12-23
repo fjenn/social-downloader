@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTranscriptText, formatTimestamp } from '../../src/helpers/transcript';
+import { buildTranscriptText, formatTimestamp, languageName } from '../../src/helpers/transcript';
 
 describe('formatTimestamp', () => {
   it('uses m:ss and h:mm:ss', () => {
@@ -29,5 +29,13 @@ describe('buildTranscriptText', () => {
     const paragraphs = buildTranscriptText(long, false).split('\n\n');
     expect(paragraphs.length).toBeGreaterThan(1);
     for (const p of paragraphs.slice(0, -1)) expect(p.endsWith('.')).toBe(true);
+  });
+});
+
+describe('languageName', () => {
+  it('names site keys, including original and extra manual tracks', () => {
+    expect(languageName('en-orig', 'en')).toBe('English');
+    expect(languageName('en-eEY6OEpapPo', 'en')).toBe('English');
+    expect(languageName('ar', 'de')).toBe('Arabisch');
   });
 });

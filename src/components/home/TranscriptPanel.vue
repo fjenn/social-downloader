@@ -10,7 +10,7 @@
       <p class="text-sm text-base-content/55 max-w-md">
         {{ modelReady ? t('transcript.localNote') : t('transcript.localNoteFirst', { size: modelSize }) }}
       </p>
-      <button type="button" class="btn btn-primary rounded-full px-6 h-10 min-h-0 border-0 mt-1" @click="runLocal">
+      <button type="button" class="btn btn-primary rounded-full px-6 h-10 min-h-0 border-0 mt-1" @click="runLocal()">
         {{ t('transcript.transcribeHere') }}
       </button>
     </div>
@@ -39,7 +39,20 @@
 
     <div v-else-if="phase === 'ready' && transcript" class="flex flex-col gap-2">
       <div class="flex items-center justify-between gap-2 flex-wrap">
-        <p class="text-xs text-base-content/50">{{ sourceLine }}</p>
+        <div class="flex items-center gap-2 min-w-0">
+          <select
+              v-if="languageOptions.length > 1"
+              class="select select-sm rounded-full w-auto max-w-56"
+              :aria-label="t('transcript.language')"
+              :value="selectedOption"
+              :disabled="switching"
+              @change="changeLanguage"
+          >
+            <option v-for="option in languageOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
+          </select>
+          <span v-if="switching" class="loading loading-spinner loading-xs text-base-content/55"></span>
+          <p class="text-xs text-base-content/50">{{ sourceLine }}</p>
+        </div>
         <div class="flex items-center gap-1">
           <button
               type="button"
@@ -85,7 +98,15 @@ import { listen, UnlistenFn } from '@tauri-apps/api/event';
 import { writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { save as saveDialog } from '@tauri-apps/plugin-dialog';
 import { ArrowDownTrayIcon, CheckIcon, ClockIcon, DocumentDuplicateIcon } from '@heroicons/vue/24/outline';
-import { buildTranscriptText, Transcript } from '../../helpers/transcript';
+import {
+  buildTranscriptText,
+  CaptionTrack,
+  languageName,
+  SPEECH_LANGUAGES,
+  TrackId,
+  trackId,
+  Transcript,
+} from '../../helpers/transcript';
 import { useToastStore } from '../../stores/toast';
 
 const props = defineProps<{ url: string; title?: string }>();
@@ -94,7 +115,13 @@ const { t, locale } = useI18n();
 const toastStore = useToastStore();
 
 type Phase = 'finding' | 'none' | 'local' | 'ready' | 'error';
-type CaptionsResult = { transcript: Transcript | null; modelReady: boolean; modelBytes: number };
+type CaptionsResult = {
+  transcript: Transcript | null;
+  tracks: CaptionTrack[];
+  selected: TrackId | null;
+  modelReady: boolean;
+  modelBytes: number;
+};
 type ProgressPayload = { requestId: string; stage: 'model' | 'audio' | 'transcribing'; percent: number | null };
 
 const phase = ref<Phase>('finding');
@@ -106,12 +133,18 @@ const stage = ref<ProgressPayload['stage']>('audio');
 const percent = ref<number | null>(null);
 const showTimes = ref(false);
 const copied = ref(false);
+const tracks = ref<CaptionTrack[]>([]);
+const selectedTrack = ref('');
+const spokenLanguage = ref('');
+const switching = ref(false);
 let requestId = '';
 let unlisten: UnlistenFn | undefined;
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 const text = computed(() => transcript.value ? buildTranscriptText(transcript.value.segments, showTimes.value) : '');
 const modelSize = computed(() => `${Math.round(modelBytes.value / 1_000_000)} MB`);
+
+const isLocal = computed(() => transcript.value?.source === 'local');
 
 const sourceLabel = computed(() => {
   switch (transcript.value?.source) {
@@ -121,17 +154,30 @@ const sourceLabel = computed(() => {
   }
 });
 
-const languageName = computed(() => {
-  const code = transcript.value?.language;
-  if (!code) return '';
-  try {
-    return new Intl.DisplayNames([locale.value], { type: 'language' }).of(code) ?? code;
-  } catch {
-    return code;
+const languageOptions = computed(() => {
+  if (isLocal.value) {
+    const codes = new Set([...SPEECH_LANGUAGES, transcript.value?.language ?? ''].filter(Boolean));
+    return [...codes]
+      .map(code => ({ value: code, label: languageName(code, locale.value) }))
+      .sort((a, b) => a.label.localeCompare(b.label, locale.value));
   }
+  return tracks.value.map((track) => {
+    const name = languageName(track.key, locale.value);
+    let label = name;
+    if (track.translated) label = t('transcript.trackTranslated', { language: name });
+    else if (track.auto) label = t('transcript.trackAuto', { language: name });
+    return { value: trackId(track), label };
+  });
 });
 
-const sourceLine = computed(() => [sourceLabel.value, languageName.value].filter(Boolean).join(' · '));
+const selectedOption = computed(() => isLocal.value ? spokenLanguage.value : selectedTrack.value);
+
+// The caption menu already says the language and whether it is auto-generated.
+const sourceLine = computed(() => {
+  if (languageOptions.value.length > 1) return isLocal.value ? sourceLabel.value : '';
+  const code = transcript.value?.language;
+  return [sourceLabel.value, code ? languageName(code, locale.value) : ''].filter(Boolean).join(' · ');
+});
 
 const stageLabel = computed(() => {
   const p = percent.value;
@@ -151,19 +197,26 @@ function isCancelled(e: unknown) {
   return String(e) === 'cancelled';
 }
 
+function fetchCaptions(id: string, track?: TrackId) {
+  return invoke<CaptionsResult>('transcript_captions', {
+    requestId: id,
+    url: props.url,
+    uiLanguage: locale.value,
+    track,
+  });
+}
+
 async function start() {
   const id = newRequest();
   phase.value = 'finding';
   error.value = '';
   try {
-    const result = await invoke<CaptionsResult>('transcript_captions', {
-      requestId: id,
-      url: props.url,
-      uiLanguage: locale.value,
-    });
+    const result = await fetchCaptions(id);
     if (id !== requestId) return;
     modelReady.value = result.modelReady;
     modelBytes.value = result.modelBytes;
+    tracks.value = result.tracks;
+    selectedTrack.value = result.selected ? trackId(result.selected) : '';
     if (result.transcript) {
       transcript.value = result.transcript;
       phase.value = 'ready';
@@ -177,13 +230,44 @@ async function start() {
   }
 }
 
-async function runLocal() {
+async function switchTrack(track: CaptionTrack) {
+  const id = newRequest();
+  const previous = selectedTrack.value;
+  selectedTrack.value = trackId(track);
+  switching.value = true;
+  try {
+    const result = await fetchCaptions(id, { key: track.key, auto: track.auto });
+    if (id !== requestId) return;
+    if (!result.transcript) throw new Error('empty caption track');
+    transcript.value = result.transcript;
+  } catch (e) {
+    if (id !== requestId) return;
+    console.error(e);
+    // Keep the transcript that was already there.
+    selectedTrack.value = previous;
+    toastStore.showToast(t('transcript.languageFailed'), { style: 'error' });
+  } finally {
+    if (id === requestId) switching.value = false;
+  }
+}
+
+function changeLanguage(event: Event) {
+  const value = (event.target as HTMLSelectElement).value;
+  if (isLocal.value) {
+    void runLocal(value);
+    return;
+  }
+  const track = tracks.value.find(item => trackId(item) === value);
+  if (track) void switchTrack(track);
+}
+
+async function runLocal(language?: string) {
   const id = newRequest();
   stage.value = modelReady.value ? 'audio' : 'model';
   percent.value = modelReady.value ? null : 0;
   phase.value = 'local';
   try {
-    const result = await invoke<Transcript>('transcript_local', { requestId: id, url: props.url });
+    const result = await invoke<Transcript>('transcript_local', { requestId: id, url: props.url, language });
     if (id !== requestId) return;
     modelReady.value = true;
     if (result.segments.length === 0) {
@@ -192,11 +276,13 @@ async function runLocal() {
       return;
     }
     transcript.value = result;
+    spokenLanguage.value = result.language ?? '';
     phase.value = 'ready';
   } catch (e) {
     if (id !== requestId) return;
     if (isCancelled(e)) {
-      phase.value = 'none';
+      // Cancelling a change of language goes back to what was shown before.
+      phase.value = transcript.value ? 'ready' : 'none';
       return;
     }
     error.value = String(e);
@@ -252,6 +338,6 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   unlisten?.();
   clearTimeout(copiedTimer);
-  if (phase.value === 'finding' || phase.value === 'local') cancel();
+  if (phase.value === 'finding' || phase.value === 'local' || switching.value) cancel();
 });
 </script>

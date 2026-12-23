@@ -257,6 +257,10 @@
     "saveFailed": "Impossibile salvare la trascrizione",
     "sourceCaptions": "Sottotitoli",
     "sourceAuto": "Sottotitoli automatici",
-    "sourceLocal": "Trascritto su questo computer"
+    "sourceLocal": "Trascritto su questo computer",
+    "language": "Lingua della trascrizione",
+    "trackAuto": "{language} (generata automaticamente)",
+    "trackTranslated": "{language} (tradotta automaticamente)",
+    "languageFailed": "Impossibile ottenere questa lingua"
   }
 }

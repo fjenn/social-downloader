@@ -6,6 +6,31 @@ export type Transcript = {
   segments: TranscriptSegment[];
 };
 
+export type CaptionTrack = { key: string; auto: boolean; translated: boolean };
+
+export type TrackId = Pick<CaptionTrack, 'key' | 'auto'>;
+
+/** Languages offered when the computer's own speech recognition guessed wrong. */
+export const SPEECH_LANGUAGES = [
+  'ar', 'bn', 'cs', 'da', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fr', 'he', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
+  'ms', 'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sv', 'ta', 'th', 'tl', 'tr', 'uk', 'ur', 'vi', 'zh',
+];
+
+export function trackId(track: TrackId): string {
+  return `${track.auto ? 'auto' : 'manual'}:${track.key}`;
+}
+
+/** "English", "Portuguese (Brazil)"; the site's own key if it isn't a language code. */
+export function languageName(code: string, locale: string): string {
+  // yt-dlp marks the original as "en-orig"; YouTube names extra manual tracks "en-eEY6OEpapPo".
+  const clean = code.replace(/-orig$/, '').replace(/-[A-Za-z0-9_-]{11}$/, '');
+  try {
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(clean) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 export function formatTimestamp(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
   const h = Math.floor(total / 3600);

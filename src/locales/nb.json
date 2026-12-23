@@ -257,6 +257,10 @@
     "saveFailed": "Kunne ikke lagre transkripsjonen",
     "sourceCaptions": "Teksting",
     "sourceAuto": "Automatisk teksting",
-    "sourceLocal": "Transkribert på denne datamaskinen"
+    "sourceLocal": "Transkribert på denne datamaskinen",
+    "language": "Språk for transkripsjonen",
+    "trackAuto": "{language} (automatisk generert)",
+    "trackTranslated": "{language} (automatisk oversatt)",
+    "languageFailed": "Kunne ikke hente det språket"
   }
 }
