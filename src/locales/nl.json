@@ -261,6 +261,10 @@
     "language": "Taal van het transcript",
     "trackAuto": "{language} (automatisch gegenereerd)",
     "trackTranslated": "{language} (automatisch vertaald)",
-    "languageFailed": "Kan die taal niet ophalen"
+    "languageFailed": "Kan die taal niet ophalen",
+    "trackOriginal": "{language} (origineel)",
+    "translatedHere": "Vertaald op deze computer",
+    "stageTranslator": "Vertaler downloaden… {percent}%",
+    "stageTranslating": "Vertalen… {percent}%"
   }
 }

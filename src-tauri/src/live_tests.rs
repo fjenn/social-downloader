@@ -790,7 +790,6 @@ async fn local_transcript(url: &str, out: &Path) -> Transcript {
     local::transcribe(
       &model,
       &pcm,
-      None,
       Arc::new(std::sync::atomic::AtomicBool::new(false)),
       |_| {},
     )

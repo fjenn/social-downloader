@@ -10,12 +10,6 @@ export type CaptionTrack = { key: string; auto: boolean; translated: boolean };
 
 export type TrackId = Pick<CaptionTrack, 'key' | 'auto'>;
 
-/** Languages offered when the computer's own speech recognition guessed wrong. */
-export const SPEECH_LANGUAGES = [
-  'ar', 'bn', 'cs', 'da', 'de', 'el', 'en', 'es', 'fa', 'fi', 'fr', 'he', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
-  'ms', 'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sv', 'ta', 'th', 'tl', 'tr', 'uk', 'ur', 'vi', 'zh',
-];
-
 export function trackId(track: TrackId): string {
   return `${track.auto ? 'auto' : 'manual'}:${track.key}`;
 }

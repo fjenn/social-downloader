@@ -4,6 +4,7 @@
 pub mod captions;
 pub mod local;
 mod parse;
+pub mod translate;
 
 use crate::runners::ytdlp_runner::YtdlpRunner;
 use crate::{snapchat, tumblr};
@@ -265,7 +266,6 @@ pub async fn transcript_local(
   app: AppHandle,
   request_id: String,
   url: String,
-  language: Option<String>,
 ) -> Result<Transcript, String> {
   let reg = Registration::new(&request_id);
   let model = local::ensure_model(&app, &request_id, &reg.1).await?;
@@ -291,7 +291,7 @@ pub async fn transcript_local(
   let emitter = app.clone();
   let id = request_id.clone();
   let transcript = tauri::async_runtime::spawn_blocking(move || {
-    local::transcribe(&model, &pcm, language.as_deref(), cancel, move |p| {
+    local::transcribe(&model, &pcm, cancel, move |p| {
       progress(&emitter, &id, "transcribing", Some(p as f64))
     })
   })

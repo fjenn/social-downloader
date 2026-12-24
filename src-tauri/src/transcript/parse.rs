@@ -210,7 +210,8 @@ mod tests {
 
   #[test]
   fn a_cue_without_a_blank_line_before_it_keeps_its_timing_out_of_the_text() {
-    let vtt = "WEBVTT\n\n00:00:00.000 --> 00:00:00.001\n \n00:00:00.645 --> 00:00:02.015\nSo in college,\n";
+    let vtt =
+      "WEBVTT\n\n00:00:00.000 --> 00:00:00.001\n \n00:00:00.645 --> 00:00:02.015\nSo in college,\n";
     let segs = parse_subtitles("vtt", vtt);
     assert_eq!(texts(&segs), ["So in college,"]);
     assert_eq!(segs[0].start, 0.645);

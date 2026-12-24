@@ -207,7 +207,6 @@ pub fn ffmpeg_path(app: &AppHandle) -> PathBuf {
 pub fn transcribe(
   model: &Path,
   pcm: &[f32],
-  language: Option<&str>,
   cancel: Arc<AtomicBool>,
   on_progress: impl FnMut(i32) + 'static,
 ) -> Result<Transcript, String> {
@@ -228,8 +227,7 @@ pub fn transcribe(
     .unwrap_or(4)
     .clamp(1, 8);
   params.set_n_threads(threads as i32);
-  // Detection can miss (music intros, accents), so the user can name it.
-  params.set_language(Some(language.unwrap_or("auto")));
+  params.set_language(Some("auto"));
   params.set_translate(false);
   params.set_print_special(false);
   params.set_print_progress(false);
@@ -318,7 +316,6 @@ pub fn self_test_from_env() -> bool {
       transcribe(
         Path::new(model),
         &pcm,
-        None,
         Arc::new(AtomicBool::new(false)),
         |_| {},
       )

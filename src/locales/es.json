@@ -261,6 +261,10 @@
     "language": "Idioma de la transcripción",
     "trackAuto": "{language} (generado automáticamente)",
     "trackTranslated": "{language} (traducido automáticamente)",
-    "languageFailed": "No se pudo obtener ese idioma"
+    "languageFailed": "No se pudo obtener ese idioma",
+    "trackOriginal": "{language} (original)",
+    "translatedHere": "Traducido en este ordenador",
+    "stageTranslator": "Descargando el traductor… {percent}%",
+    "stageTranslating": "Traduciendo… {percent}%"
   }
 }

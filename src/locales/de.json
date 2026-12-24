@@ -261,6 +261,10 @@
     "language": "Sprache des Transkripts",
     "trackAuto": "{language} (automatisch erstellt)",
     "trackTranslated": "{language} (automatisch übersetzt)",
-    "languageFailed": "Diese Sprache konnte nicht geladen werden"
+    "languageFailed": "Diese Sprache konnte nicht geladen werden",
+    "trackOriginal": "{language} (Original)",
+    "translatedHere": "Auf diesem Computer übersetzt",
+    "stageTranslator": "Übersetzer wird geladen… {percent} %",
+    "stageTranslating": "Wird übersetzt… {percent} %"
   }
 }

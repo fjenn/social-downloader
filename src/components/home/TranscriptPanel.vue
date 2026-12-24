@@ -51,7 +51,10 @@
             <option v-for="option in languageOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
           </select>
           <span v-if="switching" class="loading loading-spinner loading-xs text-base-content/55"></span>
-          <p class="text-xs text-base-content/50">{{ sourceLine }}</p>
+          <p class="text-xs text-base-content/50" aria-live="polite">{{ translationStatus || sourceLine }}</p>
+          <button v-if="translationStatus" type="button" class="text-xs text-base-content/55 hover:text-base-content px-2 h-7 rounded-full hover:bg-base-200" @click="cancelTranslation">
+            {{ t('transcript.cancel') }}
+          </button>
         </div>
         <div class="flex items-center gap-1">
           <button
@@ -103,11 +106,11 @@ import {
   buildTranscriptText,
   CaptionTrack,
   languageName,
-  SPEECH_LANGUAGES,
   TrackId,
   trackId,
   Transcript,
 } from '../../helpers/transcript';
+import { LanguagePair, translationRoute, translationTargets, Translator, translatorCode } from '../../helpers/translate';
 import { useToastStore } from '../../stores/toast';
 
 const props = defineProps<{ url: string; title?: string }>();
@@ -123,7 +126,7 @@ type CaptionsResult = {
   modelReady: boolean;
   modelBytes: number;
 };
-type ProgressPayload = { requestId: string; stage: 'model' | 'audio' | 'transcribing'; percent: number | null };
+type ProgressPayload = { requestId: string; stage: 'model' | 'audio' | 'transcribing' | 'translator'; percent: number | null };
 
 const phase = ref<Phase>('finding');
 const transcript = ref<Transcript>();
@@ -136,7 +139,12 @@ const showTimes = ref(false);
 const copied = ref(false);
 const tracks = ref<CaptionTrack[]>([]);
 const selectedTrack = ref('');
-const spokenLanguage = ref('');
+/** The transcript as found, while `transcript` shows a translation of it. */
+const original = ref<Transcript>();
+const translatedTo = ref('');
+const pairs = ref<LanguagePair[]>([]);
+const translationStatus = ref('');
+const translator = new Translator();
 const switching = ref(false);
 let requestId = '';
 let unlisten: UnlistenFn | undefined;
@@ -155,12 +163,25 @@ const sourceLabel = computed(() => {
   }
 });
 
+// Sites with captions in several languages bring their own translations.
+// Otherwise (one caption track, or transcribed here) this computer translates.
+const usesTracks = computed(() => original.value?.source !== 'local' && tracks.value.length > 1);
+
+const sourceCode = computed(() => translatorCode(original.value?.language ?? ''));
+
+function byLabel(a: { label: string }, b: { label: string }) {
+  return a.label.localeCompare(b.label, locale.value);
+}
+
 const languageOptions = computed(() => {
-  if (isLocal.value) {
-    const codes = new Set([...SPEECH_LANGUAGES, transcript.value?.language ?? ''].filter(Boolean));
-    return [...codes]
-      .map(code => ({ value: code, label: languageName(code, locale.value) }))
-      .sort((a, b) => a.label.localeCompare(b.label, locale.value));
+  if (!usesTracks.value) {
+    const targets = translationTargets(pairs.value, sourceCode.value);
+    if (targets.length === 0) return [];
+    const language = languageName(sourceCode.value, locale.value);
+    return [
+      { value: '', label: t('transcript.trackOriginal', { language }) },
+      ...targets.map(code => ({ value: code, label: languageName(code, locale.value) })).sort(byLabel),
+    ];
   }
   return tracks.value.map((track) => {
     const name = languageName(track.key, locale.value);
@@ -171,10 +192,11 @@ const languageOptions = computed(() => {
   });
 });
 
-const selectedOption = computed(() => isLocal.value ? spokenLanguage.value : selectedTrack.value);
+const selectedOption = computed(() => usesTracks.value ? selectedTrack.value : translatedTo.value);
 
 // The caption menu already says the language and whether it is auto-generated.
 const sourceLine = computed(() => {
+  if (translatedTo.value) return t('transcript.translatedHere');
   if (languageOptions.value.length > 1) return isLocal.value ? sourceLabel.value : '';
   const code = transcript.value?.language;
   return [sourceLabel.value, code ? languageName(code, locale.value) : ''].filter(Boolean).join(' · ');
@@ -219,8 +241,7 @@ async function start() {
     tracks.value = result.tracks;
     selectedTrack.value = result.selected ? trackId(result.selected) : '';
     if (result.transcript) {
-      transcript.value = result.transcript;
-      phase.value = 'ready';
+      show(result.transcript);
     } else {
       phase.value = 'none';
     }
@@ -229,6 +250,77 @@ async function start() {
     error.value = String(e);
     phase.value = 'error';
   }
+}
+
+function show(found: Transcript) {
+  original.value = found;
+  transcript.value = found;
+  translatedTo.value = '';
+  phase.value = 'ready';
+  if (!usesTracks.value) void loadPairs();
+}
+
+async function loadPairs() {
+  if (pairs.value.length) return;
+  try {
+    pairs.value = await invoke<LanguagePair[]>('translation_languages');
+  } catch (e) {
+    // Offline with nothing downloaded yet: the transcript stays as it is.
+    console.error(e);
+  }
+}
+
+async function translateTo(code: string) {
+  const source = original.value;
+  if (!source) return;
+  const id = newRequest();
+  const previous = translatedTo.value;
+  translatedTo.value = code;
+  const route = translationRoute(pairs.value, sourceCode.value, code);
+  if (!route) {
+    transcript.value = source;
+    translatedTo.value = '';
+    return;
+  }
+  const language = languageName(code, locale.value);
+  switching.value = true;
+  translationStatus.value = t('transcript.stageTranslating', { percent: 0 });
+  try {
+    const segments = await translator.translate(
+      id,
+      route,
+      source.segments,
+      (value) => {
+        if (id === requestId) translationStatus.value = t('transcript.stageTranslating', { percent: value });
+      },
+      () => id === requestId,
+    );
+    if (id !== requestId) return;
+    transcript.value = { ...source, language: code, segments };
+  } catch (e) {
+    if (id !== requestId) return;
+    translatedTo.value = previous;
+    if (!isCancelled(e)) {
+      console.error(e);
+      translator.stop();
+      toastStore.showToast(t('transcript.languageFailed') + ` (${language})`, { style: 'error' });
+    }
+  } finally {
+    if (id === requestId) {
+      switching.value = false;
+      translationStatus.value = '';
+    }
+  }
+}
+
+function cancelTranslation() {
+  cancel();
+  translator.stop();
+  // Whatever was on screen stays; the menu goes back to it.
+  translatedTo.value = transcript.value === original.value ? '' : transcript.value?.language ?? '';
+  requestId = '';
+  switching.value = false;
+  translationStatus.value = '';
 }
 
 async function switchTrack(track: CaptionTrack) {
@@ -240,6 +332,7 @@ async function switchTrack(track: CaptionTrack) {
     const result = await fetchCaptions(id, { key: track.key, auto: track.auto });
     if (id !== requestId) return;
     if (!result.transcript) throw new Error('empty caption track');
+    original.value = result.transcript;
     transcript.value = result.transcript;
   } catch (e) {
     if (id !== requestId) return;
@@ -254,21 +347,21 @@ async function switchTrack(track: CaptionTrack) {
 
 function changeLanguage(event: Event) {
   const value = (event.target as HTMLSelectElement).value;
-  if (isLocal.value) {
-    void runLocal(value);
+  if (!usesTracks.value) {
+    void translateTo(value);
     return;
   }
   const track = tracks.value.find(item => trackId(item) === value);
   if (track) void switchTrack(track);
 }
 
-async function runLocal(language?: string) {
+async function runLocal() {
   const id = newRequest();
   stage.value = modelReady.value ? 'audio' : 'model';
   percent.value = modelReady.value ? null : 0;
   phase.value = 'local';
   try {
-    const result = await invoke<Transcript>('transcript_local', { requestId: id, url: props.url, language });
+    const result = await invoke<Transcript>('transcript_local', { requestId: id, url: props.url });
     if (id !== requestId) return;
     modelReady.value = true;
     if (result.segments.length === 0) {
@@ -276,14 +369,11 @@ async function runLocal(language?: string) {
       phase.value = 'error';
       return;
     }
-    transcript.value = result;
-    spokenLanguage.value = result.language ?? '';
-    phase.value = 'ready';
+    show(result);
   } catch (e) {
     if (id !== requestId) return;
     if (isCancelled(e)) {
-      // Cancelling a change of language goes back to what was shown before.
-      phase.value = transcript.value ? 'ready' : 'none';
+      phase.value = 'none';
       return;
     }
     error.value = String(e);
@@ -332,6 +422,9 @@ onMounted(async () => {
     if (payload.requestId !== requestId) return;
     stage.value = payload.stage;
     percent.value = payload.percent;
+    if (payload.stage === 'translator') {
+      translationStatus.value = t('transcript.stageTranslator', { percent: Math.round(payload.percent ?? 0) });
+    }
   });
   void start();
 });
@@ -340,5 +433,7 @@ onBeforeUnmount(() => {
   unlisten?.();
   clearTimeout(copiedTimer);
   if (phase.value === 'finding' || phase.value === 'local' || switching.value) cancel();
+  requestId = '';
+  translator.stop();
 });
 </script>

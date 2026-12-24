@@ -171,6 +171,9 @@ pub fn run() {
       transcript::transcript_local,
       transcript::transcript_cancel,
       transcript::transcript_save,
+      transcript::translate::translation_languages,
+      transcript::translate::translation_model,
+      transcript::translate::translation_file,
     ])
     .build(tauri::generate_context!())
     .expect("error while running tauri application");

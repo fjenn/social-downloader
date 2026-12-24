@@ -261,6 +261,10 @@
     "language": "Язык расшифровки",
     "trackAuto": "{language} (созданы автоматически)",
     "trackTranslated": "{language} (автоперевод)",
-    "languageFailed": "Не удалось получить этот язык"
+    "languageFailed": "Не удалось получить этот язык",
+    "trackOriginal": "{language} (оригинал)",
+    "translatedHere": "Переведено на этом компьютере",
+    "stageTranslator": "Загрузка переводчика… {percent}%",
+    "stageTranslating": "Перевод… {percent}%"
   }
 }
